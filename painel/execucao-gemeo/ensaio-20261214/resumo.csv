@@ -1,0 +1,12 @@
+configuracao,metrica,ciclos,n,mediana_ms,p95_ms,min_ms,max_ms
+ble_direto,aceitacao_ms,30,29,375,391,344,421
+ble_direto,inicio_ms,30,29,1547,1594,1531,1609
+ble_direto,parada_ms,30,29,344,375,250,375
+fiware_manual,aceitacao_ms,30,30,408,451,391,456
+fiware_manual,inicio_ms,30,30,901,1017,834,2158
+fiware_manual,parada_ms,30,30,420,547,266,558
+fiware_automatico,aceitacao_ms,10,10,426,446,411,446
+fiware_automatico,inicio_ms,10,10,1062,2160,1028,2160
+fiware_automatico,parada_ms,10,10,378,395,372,395
+fiware_automatico,deteccao_ms,10,10,424,496,261,496
+fiware_automatico,total_ms,10,10,806,871,637,871

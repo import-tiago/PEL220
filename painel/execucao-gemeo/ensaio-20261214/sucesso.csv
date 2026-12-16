@@ -1,0 +1,4 @@
+configuracao,tentativas,confirmados,validos,taxa,falhas
+ble_direto,30,29,29,0.967,ciclo 27: rejeitado
+fiware_manual,30,30,30,1.0,
+fiware_automatico,10,10,10,1.0,

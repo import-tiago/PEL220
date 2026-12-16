@@ -1,0 +1,21 @@
+{
+  "apiVersion": 1,
+  "datasources": [
+    {
+      "name": "FES MySQL",
+      "type": "mysql",
+      "uid": "fes-mysql",
+      "url": "mysql-db:3306",
+      "user": "fes",
+      "jsonData": {
+        "database": "pel220_fes",
+        "maxOpenConns": 5
+      },
+      "secureJsonData": {
+        "password": "${FES_DB_PASSWORD}"
+      },
+      "isDefault": true,
+      "editable": false
+    }
+  ]
+}

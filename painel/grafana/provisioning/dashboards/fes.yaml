@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "providers": [
+    {
+      "name": "PEL220 FES",
+      "orgId": 1,
+      "folder": "FES",
+      "type": "file",
+      "updateIntervalSeconds": 10,
+      "options": {
+        "path": "/var/lib/grafana/dashboards"
+      }
+    }
+  ]
+}

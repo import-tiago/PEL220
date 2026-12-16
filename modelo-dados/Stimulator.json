@@ -1,0 +1,82 @@
+{
+  "id": "urn:ngsi-ld:Stimulator:StimGrasp-BLE-01",
+  "type": "Stimulator",
+  "reportedState": {
+    "type": "Text",
+    "value": "RUNNING"
+  },
+  "faultCode": {
+    "type": "Number",
+    "value": 0
+  },
+  "batteryFraction": {
+    "type": "Number",
+    "value": 0.87,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C62"
+      }
+    }
+  },
+  "channelActive": {
+    "type": "Boolean",
+    "value": true
+  },
+  "reportedFrequency": {
+    "type": "Number",
+    "value": 30,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "HTZ"
+      }
+    }
+  },
+  "reportedPulseWidth": {
+    "type": "Number",
+    "value": 300,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "B98"
+      }
+    }
+  },
+  "reportedCurrent": {
+    "type": "Number",
+    "value": 5.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "4K"
+      }
+    }
+  },
+  "receivedAt": {
+    "type": "Number",
+    "value": 1796083200.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "SEC"
+      }
+    }
+  },
+  "linkState": {
+    "type": "Text",
+    "value": "connected"
+  },
+  "channel": {
+    "type": "Number",
+    "value": 1
+  },
+  "dataSource": {
+    "type": "Text",
+    "value": "physical_ble"
+  },
+  "electricalMeasurement": {
+    "type": "Text",
+    "value": "not_measured"
+  }
+}

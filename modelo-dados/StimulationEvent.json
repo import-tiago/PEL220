@@ -1,0 +1,134 @@
+{
+  "id": "urn:ngsi-ld:StimulationEvent:Example-C1",
+  "type": "StimulationEvent",
+  "refStimulator": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Stimulator:StimGrasp-BLE-01"
+  },
+  "refStimulationProfile": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:StimulationProfile:Example-C1"
+  },
+  "requestId": {
+    "type": "Text",
+    "value": "Example-C1"
+  },
+  "eventType": {
+    "type": "Text",
+    "value": "configureChannel"
+  },
+  "eventTime": {
+    "type": "Number",
+    "value": 1796083200.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "SEC"
+      }
+    }
+  },
+  "bridgeResult": {
+    "type": "Text",
+    "value": "valid"
+  },
+  "outcome": {
+    "type": "Text",
+    "value": "confirmado"
+  },
+  "latency": {
+    "type": "Number",
+    "value": 412,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C26"
+      }
+    }
+  },
+  "stimulating": {
+    "type": "Boolean",
+    "value": true
+  },
+  "timeToStimulation": {
+    "type": "Number",
+    "value": 961,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C26"
+      }
+    }
+  },
+  "requestedFrequency": {
+    "type": "Number",
+    "value": 30,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "HTZ"
+      }
+    }
+  },
+  "requestedPulseWidth": {
+    "type": "Number",
+    "value": 300,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "B98"
+      }
+    }
+  },
+  "requestedCurrent": {
+    "type": "Number",
+    "value": 5.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "4K"
+      }
+    }
+  },
+  "reportedFrequency": {
+    "type": "Number",
+    "value": 30,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "HTZ"
+      }
+    }
+  },
+  "reportedPulseWidth": {
+    "type": "Number",
+    "value": 300,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "B98"
+      }
+    }
+  },
+  "reportedCurrent": {
+    "type": "Number",
+    "value": 5.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "4K"
+      }
+    }
+  },
+  "reportedState": {
+    "type": "Text",
+    "value": "STARTING"
+  },
+  "dataSource": {
+    "type": "Text",
+    "value": "physical_ble"
+  },
+  "electricalMeasurement": {
+    "type": "Text",
+    "value": "not_measured"
+  }
+}

@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gêmeo STIMGRASP</title>
+<style>
+:root {
+  --bg: #05080b; --panel: #0c1218; --panel2: #111a22; --line: #1f2c37; --grid: #12301f; --grid0: #1f5a36;
+  --ink: #e6edf3; --muted: #7d8b97;
+  --freq: #3ad7ff; --width: #c58bff; --curr: #ffc23a; --dur: #8fe36b; --ramp: #ff8f5a;
+  --ok: #39d97a; --warn: #ffc23a; --bad: #ff5a5a; --idle: #7d8b97;
+  --off: #1b2229; /* placa desconectada: traçados e bateria apagados */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 14px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.num { font-variant-numeric: tabular-nums; font-family: "Roboto Mono", "SFMono-Regular", Consolas, monospace; }
+
+/* barra superior */
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+         padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font-size: 18px; letter-spacing: .06em; }
+.brand span { color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px;
+         letter-spacing: .05em; text-transform: uppercase; border: 1px solid currentColor; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .idle, .muted { color: var(--muted); }
+.battery { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* sinais vitais da placa */
+.vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 20px 0; max-width: 1440px; margin: 0 auto; }
+.vital { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.vital small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.vital div { font-size: 20px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-state.run { color: var(--ok); text-shadow: 0 0 12px rgba(57, 217, 122, .45); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .65; } }
+#v-timer { color: var(--dur); }
+#v-timer.idle { color: var(--muted); }
+
+main { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 16px; padding: 16px 20px; max-width: 1440px; margin: 0 auto; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; } .vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 16px 0; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* parametros */
+.param { border-left: 3px solid var(--c); background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.param .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.param label { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.param .value { display: flex; align-items: baseline; gap: 4px; }
+.param input[type=number] { width: 84px; background: transparent; border: 0; color: var(--c); font: 600 26px/1 "Roboto Mono", Consolas, monospace;
+                             text-align: right; padding: 0; -moz-appearance: textfield; }
+.param input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+.param .unit { color: var(--muted); font-size: 12px; min-width: 22px; }
+.param .ctl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.param input[type=range] { flex: 1; accent-color: var(--c); }
+.step { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--c);
+        font-size: 18px; line-height: 1; cursor: pointer; }
+.step:hover { border-color: var(--c); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.actions button { padding: 12px; border-radius: 8px; border: 0; font: 700 14px/1 inherit; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+#apply { background: var(--ok); color: #03140a; box-shadow: 0 0 18px rgba(57, 217, 122, .25); }
+#stop { background: var(--bad); color: #1a0303; box-shadow: 0 0 18px rgba(255, 90, 90, .25); }
+.actions button:disabled, #apply:disabled, #stop:disabled { background: var(--panel2); color: var(--muted); box-shadow: none; cursor: not-allowed; }
+#msg { min-height: 20px; margin-top: 10px; font-size: 13px; }
+
+/* traçados */
+.scopes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.scope { background: #020504; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.scope header { all: unset; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.scope h3 { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+.scope .read { color: var(--c); font-size: 13px; }
+.scope svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--muted); font-size: 11px; font-family: "Roboto Mono", Consolas, monospace; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.wrap { overflow-x: auto; }
+.history { max-width: 1440px; margin: 0 auto; padding: 0 20px 20px; }
+
+/* controle automático e alerta da regra A1 */
+.auto { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+.auto input { appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line);
+              position: relative; cursor: pointer; margin: 0; }
+.auto input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.auto input:checked { background: rgba(57, 217, 122, .25); border-color: var(--ok); }
+.auto input:checked::after { left: 18px; background: var(--ok); }
+.alerts { max-width: 1440px; margin: 0 auto; padding: 12px 20px 0; display: grid; gap: 8px; }
+.alerts:empty { display: none; }
+.alert { border: 1px solid currentColor; border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--panel); }
+.alert b { letter-spacing: .06em; margin-right: 6px; }
+/* interrupção automática: faixa chamativa até o operador dispensar ou aplicar novo perfil */
+.tripped { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 10px; color: #fff;
+           background: linear-gradient(90deg, #8a1010, #c62020); border: 2px solid var(--bad);
+           box-shadow: 0 0 0 0 rgba(255, 90, 90, .6); animation: trip 1.2s ease-out 4; }
+.tripped .ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #c62020;
+                display: grid; place-items: center; font: 800 26px/1 Arial, sans-serif; }
+.tripped .txt { flex: 1; min-width: 0; }
+.tripped .txt strong { display: block; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
+.tripped .txt span { font-size: 14px; opacity: .95; }
+.tripped button { flex: none; padding: 8px 14px; border-radius: 6px; border: 1px solid #fff; background: transparent; color: #fff;
+                  font: 700 12px/1 inherit; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.tripped button:hover { background: rgba(255, 255, 255, .15); }
+@keyframes trip { 70% { box-shadow: 0 0 0 14px rgba(255, 90, 90, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 90, 90, 0); } }
+@media (max-width: 900px) { .history { padding: 0 16px 16px; } }
+
+/* placa desconectada: gráficos e bateria em preto, sem percentual */
+body.offline .scope h3, body.offline .scope .read, body.offline .scope .read span { color: var(--off) !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>STIMGRASP</b><span>Gêmeo digital · canal 1</span></div>
+  <div class="top">
+    <label class="auto" title="Ligado: o gêmeo para a placa sozinho quando a regra A1 dispara (gêmeo digital). Desligado: só alerta (sombra digital).">
+      <input type="checkbox" id="auto"><span id="auto-txt">Controle automático</span></label>
+    <span id="link" class="badge idle">—</span>
+    <span class="battery" title="Bateria informada pela placa"><svg id="bat" width="34" height="16" viewBox="0 0 34 16" aria-hidden="true"></svg><span id="bat-txt" class="num">—</span></span>
+  </div>
+</header>
+
+<section id="alerts" class="alerts" aria-live="polite" aria-label="Alertas da regra do gêmeo"></section>
+
+<section class="vitals" aria-label="Estado informado pela placa">
+  <div class="vital"><small>Estado</small><div id="v-state">—</div></div>
+  <div class="vital"><small>Canal 1</small><div id="v-active">—</div></div>
+  <div class="vital"><small>Tempo restante</small><div id="v-timer" class="num idle">—</div></div>
+  <div class="vital"><small>Falha</small><div id="v-fault">—</div></div>
+</section>
+
+<main>
+  <section class="panel" aria-label="Parâmetros">
+    <h2>Parâmetros do estímulo</h2>
+    <div class="param" style="--c: var(--freq)">
+      <div class="row"><label for="f">Frequência</label><span class="value"><input type="number" id="f"><span class="unit">Hz</span></span></div>
+      <div class="ctl"><button class="step" data-k="f" data-d="-1" aria-label="Diminuir frequência">−</button><input type="range" id="f-r"><button class="step" data-k="f" data-d="1" aria-label="Aumentar frequência">+</button></div>
+    </div>
+    <div class="param" style="--c: var(--width)">
+      <div class="row"><label for="w">Largura de fase</label><span class="value"><input type="number" id="w"><span class="unit">µs</span></span></div>
+      <div class="ctl"><button class="step" data-k="w" data-d="-1" aria-label="Diminuir largura">−</button><input type="range" id="w-r"><button class="step" data-k="w" data-d="1" aria-label="Aumentar largura">+</button></div>
+    </div>
+    <div class="param" style="--c: var(--curr)">
+      <div class="row"><label for="i">Corrente</label><span class="value"><input type="number" id="i"><span class="unit">mA</span></span></div>
+      <div class="ctl"><button class="step" data-k="i" data-d="-1" aria-label="Diminuir corrente">−</button><input type="range" id="i-r"><button class="step" data-k="i" data-d="1" aria-label="Aumentar corrente">+</button></div>
+    </div>
+    <div class="param" style="--c: var(--dur)">
+      <div class="row"><label for="t">Duração</label><span class="value"><input type="number" id="t"><span class="unit">s</span></span></div>
+      <div class="ctl"><button class="step" data-k="t" data-d="-1" aria-label="Diminuir duração">−</button><input type="range" id="t-r"><button class="step" data-k="t" data-d="1" aria-label="Aumentar duração">+</button></div>
+    </div>
+    <div class="param" style="--c: var(--ramp)">
+      <div class="row"><label for="r">Rampa</label><span class="value"><input type="number" id="r"><span class="unit">ms</span></span></div>
+      <div class="ctl"><button class="step" data-k="r" data-d="-1" aria-label="Diminuir rampa">−</button><input type="range" id="r-r"><button class="step" data-k="r" data-d="1" aria-label="Aumentar rampa">+</button></div>
+    </div>
+    <div class="actions">
+      <button id="apply">Aplicar</button>
+      <button id="stop">Parar</button>
+    </div>
+    <div id="msg" class="muted"></div>
+  </section>
+
+  <section class="scopes" aria-label="Forma de onda">
+    <div class="scope" style="--c: var(--curr)">
+      <header><h3>Par bifásico</h3><span class="read num"><span id="read-i" style="color: var(--curr)"></span> · <span id="read-w" style="color: var(--width)"></span></span></header>
+      <svg id="c-pair" viewBox="0 0 720 220" role="img" aria-label="Par bifásico"></svg>
+    </div>
+    <div class="scope" style="--c: var(--freq)">
+      <header><h3>Trem de pulsos</h3><span id="read-train" class="read num"></span></header>
+      <svg id="c-train" viewBox="0 0 720 160" role="img" aria-label="Trem de pulsos"></svg>
+    </div>
+    <div class="scope" style="--c: var(--dur)">
+      <header><h3>Envelope da sessão</h3><span class="read num"><span id="read-t" style="color: var(--dur)"></span> · <span id="read-r" style="color: var(--ramp)"></span></span></header>
+      <svg id="c-env" viewBox="0 0 720 140" role="img" aria-label="Envelope de rampa e duração"></svg>
+    </div>
+  </section>
+</main>
+
+<section class="history">
+  <div class="panel">
+    <h2>Comandos</h2>
+    <div class="wrap"><table>
+      <thead><tr><th>Identificador</th><th>Origem</th><th>Comando</th><th>Solicitado</th><th>Aceito pela placa</th><th>Ponte</th><th>Resultado</th><th>Latência</th></tr></thead>
+      <tbody id="cmds" class="num"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const AMP_MA = 50;  // escala vertical fixa (±50 mA), acima do máximo da placa (46,1 mA)
+const STATE_PT = {IDLE: 'Parada', STARTING: 'Partida', RUNNING: 'Em execução', STOPPING: 'Parando', FAULT: 'Falha'};
+const FAULTS = {0: 'nenhuma', 1: 'emergência', 2: 'UART', 3: 'DAC', 4: 'temporização', 6: 'foreground', 7: 'inicialização', 8: 'roteamento', 9: 'botão'};
+const OUT = {confirmado: 'ok', limitado: 'warn', divergente: 'bad', rejeitado: 'bad', sem_confirmacao: 'bad', pendente: 'muted'};
+let snap = null, device = null, touched = false, preview = null, offline = true;
+const openedAt = Date.now() - 2000; // folga para diferença de relógio com o serviço
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch(path, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.erro || ('HTTP ' + res.status));
+  return data;
+}
+
+// ---- controles ----------------------------------------------------------------
+const CTL = ['f', 'w', 'i', 't', 'r'];
+function setupControls(lim, iMax) {
+  const cfg = {f: [lim.fMin, lim.fMax, 1], w: [lim.wMin, lim.wMax, lim.wStep],
+               i: [0, Math.floor(iMax / 10), 1], r: [0, lim.rMax, lim.rStep], t: [1, 120, 1]};
+  for (const k of CTL) {
+    const [mn, mx, st] = cfg[k];
+    for (const el of [$(k), $(k + '-r')]) { el.min = mn; el.max = mx; el.step = st; }
+    $(k + '-r').oninput = () => { $(k).value = $(k + '-r').value; changed(); };
+    $(k).oninput = () => { $(k + '-r').value = $(k).value; changed(); };
+  }
+  document.querySelectorAll('.step').forEach(b => b.onclick = () => {
+    const input = $(b.dataset.k), step = +input.step;
+    input.value = Math.min(+input.max, Math.max(+input.min, +input.value + step * +b.dataset.d));
+    input.oninput();
+  });
+  setValues({f: 20, w: 500, i: 30, r: 0, t: 10}); // perfil inicial: 20 Hz, 500 µs, 30 mA, 10 s, sem rampa
+}
+function setValues(v) { for (const k of CTL) if (v[k] != null) { $(k).value = v[k]; $(k + '-r').value = v[k]; } }
+function requested() {
+  return {f: Math.round(+$('f').value), w: Math.round(+$('w').value / 10) * 10, i: Math.round(+$('i').value) * 10,
+          r: Math.round(+$('r').value / 100) * 100, t: Math.round(+$('t').value * 1000)};
+}
+let timer = null;
+function changed() { touched = true; draw(); clearTimeout(timer); timer = setTimeout(whatIf, 120); }
+async function whatIf() {
+  try { preview = await api('/e-se', 'POST', requested()); } catch (e) { preview = {valido: false, motivo: e.message}; }
+  if (!preview.valido) { $('msg').textContent = 'Perfil não aceito: ' + preview.motivo; $('msg').className = 'bad'; }
+  else if ($('msg').className === 'bad') { $('msg').textContent = ''; $('msg').className = 'muted'; }
+  buttons();
+}
+
+// ---- desenho ------------------------------------------------------------------
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent && parent.appendChild(e); return e;
+}
+function text(parent, x, y, s, anchor = 'start') { const t = el('text', {x, y, 'text-anchor': anchor}, parent); t.textContent = s; return t; }
+
+// Pontos de um par bifásico: neutro, +i por w, -i por w, neutro (sem interfase).
+function pairPoints(t0, w, i) { return [[t0, 0], [t0, i], [t0 + w, i], [t0 + w, -i], [t0 + 2 * w, -i], [t0 + 2 * w, 0]]; }
+function trainPoints(f, w, i, span) {
+  const T = 1e6 / f, pts = [[0, 0]];
+  for (let k = 0; k * T < span; k++) { const s = k * T + T * 0.1; if (s + 2 * w > span) break; pts.push(...pairPoints(s, w, i)); }
+  pts.push([span, 0]); return pts;
+}
+// Grade de osciloscópio: 10 divisões horizontais e 4 verticais.
+function frame(svg, h, span, amp, unitX) {
+  svg.innerHTML = '';
+  const W = 720, L = 46, R = 12, T = 10, B = 22, H = h - T - B;
+  const sx = x => L + x / span * (W - L - R), sy = y => T + H / 2 - y / amp * (H / 2);
+  for (let k = 0; k <= 10; k++) el('line', {x1: sx(span * k / 10), x2: sx(span * k / 10), y1: T, y2: T + H, stroke: 'var(--grid)'}, svg);
+  for (const y of [-amp, -amp / 2, 0, amp / 2, amp]) {
+    el('line', {x1: L, x2: W - R, y1: sy(y), y2: sy(y), stroke: y === 0 ? 'var(--grid0)' : 'var(--grid)'}, svg);
+    text(svg, L - 6, sy(y) + 4, (+y.toFixed(1)) + '', 'end');
+  }
+  text(svg, 4, T + 10, 'mA');
+  for (let k = 0; k <= 4; k++) text(svg, sx(span * k / 4), h - 5, fmtTime(span * k / 4, unitX), k === 0 ? 'start' : (k === 4 ? 'end' : 'middle'));
+  return {sx, sy};
+}
+function fmtTime(us, unit) { return unit === 's' ? (us / 1e6).toFixed(1) + ' s' : (us >= 2000 ? (us / 1000).toFixed(1) + ' ms' : Math.round(us) + ' µs'); }
+function trace(svg, pts, sx, sy, color) {
+  const d = pts.map(([x, y], k) => (k ? 'L' : 'M') + sx(x).toFixed(1) + ' ' + sy(y).toFixed(1)).join(' ');
+  el('path', {d, fill: 'none', stroke: color, 'stroke-width': 5, 'stroke-opacity': .18, 'stroke-linejoin': 'round'}, svg);  // brilho
+  el('path', {d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+}
+function draw() {
+  const q = requested(), i = q.i / 10, amp = AMP_MA;
+  const C = name => offline ? 'var(--off)' : `var(--${name})`;  // desconectada: traçados em preto
+  // par bifásico em detalhe
+  const span = q.w * 3;
+  let g = frame($('c-pair'), 220, span, amp, 'us');
+  trace($('c-pair'), [[0, 0], ...pairPoints(q.w * 0.5, q.w, i), [span, 0]], g.sx, g.sy, C('curr'));
+  const yw = g.sy(AMP_MA * 0.9);
+  for (const x0 of [q.w * 0.5, q.w * 1.5]) {  // largura de cada fase
+    const a = g.sx(x0), b = g.sx(x0 + q.w);
+    el('path', {d: `M${a} ${yw - 5}V${yw + 5}M${a} ${yw}H${b}M${b} ${yw - 5}V${yw + 5}`, stroke: C('width'), 'stroke-width': 1.5, fill: 'none'}, $('c-pair'));
+    const label = text($('c-pair'), (a + b) / 2, yw - 7, q.w + ' µs', 'middle'); label.style.fill = C('width');
+  }
+  $('read-i').textContent = `±${i} mA`; $('read-w').textContent = `${q.w} µs/fase`;
+  // trem de pulsos: janela fixa de 250 ms (ao menos dois períodos)
+  const T = 1e6 / q.f, span2 = Math.max(250000, 2 * T);
+  g = frame($('c-train'), 160, span2, amp, 'us');
+  trace($('c-train'), trainPoints(q.f, q.w, i, span2), g.sx, g.sy, C('freq'));
+  $('read-train').textContent = `${q.f} Hz · período ${(T / 1000).toFixed(1)} ms`;
+  // envelope de rampa e duração
+  const tt = Math.max(q.t, 1) * 1000, r = Math.min(q.r * 1000, tt / 2);
+  g = frame($('c-env'), 140, tt, amp, 's');
+  trace($('c-env'), [[0, 0], [r, i]], g.sx, g.sy, C('ramp'));
+  trace($('c-env'), [[r, i], [tt - r, i]], g.sx, g.sy, C('dur'));
+  trace($('c-env'), [[tt - r, i], [tt, 0]], g.sx, g.sy, C('ramp'));
+  $('read-t').textContent = `${q.t / 1000} s`; $('read-r').textContent = `rampa ${q.r} ms`;
+}
+function battery(fraction) {
+  const svg = $('bat'); svg.innerHTML = '';
+  // Desconectada: ícone em preto e sem percentual (a última leitura não vale mais).
+  const pct = offline || fraction == null ? null : Math.round(fraction * 100);
+  const color = offline ? 'var(--off)' : pct == null ? 'var(--muted)' : pct > 50 ? 'var(--ok)' : pct > 20 ? 'var(--warn)' : 'var(--bad)';
+  $('bat').parentNode.title = offline ? 'Placa desconectada: bateria desconhecida' : 'Bateria informada pela placa';
+  el('rect', {x: 1, y: 1, width: 28, height: 14, rx: 3, fill: 'none', stroke: color, 'stroke-width': 1.5}, svg);
+  el('rect', {x: 30, y: 5, width: 3, height: 6, rx: 1, fill: color}, svg);
+  if (pct != null) el('rect', {x: 3.5, y: 3.5, width: Math.max(1, 23 * pct / 100), height: 9, rx: 1.5, fill: color}, svg);
+  $('bat-txt').textContent = offline ? '' : pct == null ? '—' : pct + '%';
+  $('bat-txt').style.color = color;
+}
+
+// ---- estado ---------------------------------------------------------------------
+// ---- contador regressivo ----------------------------------------------------------
+// Conta a duração do último perfil aceito a partir do momento em que a placa
+// informa que está estimulando (estado RUNNING). Uma parada ou novo perfil reinicia.
+let contagem = {id: null, total: 0, start: null, done: false};
+function trackTimer(s) {
+  const last = snap.commands.find(c => c.device === device && c.outcome !== 'pendente');
+  if (!last) return;
+  if (last.command === 'stopStimulation') { contagem = {id: last.commandId, total: 0, start: null, done: true}; return; }
+  const q = last.requested || {};
+  const accepted = last.outcome === 'confirmado' || last.outcome === 'limitado';
+  if (last.commandId !== contagem.id) contagem = {id: last.commandId, total: accepted && q.i > 0 ? q.t : 0, start: null, done: !accepted || !(q.i > 0)};
+  if (!contagem.done && contagem.start === null && s.reportedState === 'RUNNING' && s.channelActive) contagem.start = Date.now();
+  if (contagem.start !== null && !s.channelActive && Date.now() - contagem.start > 1500) contagem.done = true;
+}
+function fmtClock(ms) {
+  const sec = Math.ceil(ms / 1000), m = Math.floor(sec / 60), r = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+function showTimer() {
+  const el = $('v-timer');
+  if (!contagem.id || (contagem.done && contagem.start === null)) { el.textContent = '—'; el.className = 'num idle'; return; }
+  if (contagem.start === null) { el.textContent = 'aguardando'; el.className = 'num idle'; return; }
+  const left = Math.max(0, contagem.total - (Date.now() - contagem.start));
+  el.textContent = contagem.done || left === 0 ? '00:00' : fmtClock(left);
+  el.className = contagem.done || left === 0 ? 'num idle' : 'num';
+}
+setInterval(showTimer, 200);
+
+function render() {
+  if (!snap) return;
+  device = device || Object.keys(snap.devices)[0];
+  const d = snap.devices[device], s = d.state;
+  const link = s.linkState || 'unknown', stale = d.ageS == null || d.ageS > 5;
+  setOffline(!(link === 'connected' && !stale));
+  $('link').textContent = link === 'connected' && !stale ? 'conectada' : (link === 'connected' ? 'sem dados recentes' : link === 'no_response' ? 'sem resposta' : 'desconectada');
+  $('link').className = 'badge ' + (link === 'connected' && !stale ? 'ok' : 'bad');
+  $('v-state').textContent = STATE_PT[s.reportedState] || s.reportedState || '—';
+  $('v-state').className = s.reportedState === 'FAULT' ? 'bad' : s.reportedState === 'RUNNING' ? 'run'
+                         : (s.reportedState === 'STARTING' || s.reportedState === 'STOPPING') ? 'warn' : '';
+  $('v-active').textContent = s.channelActive == null ? '—' : (s.channelActive ? 'Ativo' : 'Inativo');
+  $('v-active').className = s.channelActive ? 'ok' : 'idle';
+  trackTimer(s);
+  $('v-fault').textContent = s.faultCode == null ? '—' : (s.faultCode ? (FAULTS[s.faultCode] || s.faultCode) : 'Nenhuma');
+  $('v-fault').className = s.faultCode ? 'bad' : 'idle';
+  battery(s.batteryFraction);
+  // Sem edição em andamento, os controles mostram o último perfil aceito enviado depois de abrir a página
+  // (a placa não informa duração nem rampa); ao abrir, valem os valores iniciais
+  const lastCfg = snap.commands.find(c => c.device === device && c.command === 'configureChannel'
+                                       && Date.parse(c.sentAt) >= openedAt
+                                       && (c.outcome === 'confirmado' || c.outcome === 'limitado'));
+  if (!touched && lastCfg && lastCfg.requested.i > 0) {
+    const q = lastCfg.requested;
+    setValues({f: q.f, w: q.w, i: Math.round(q.i / 10), t: q.t / 1000, r: q.r});
+  } else if (!touched && s.reportedFrequency && s.reportedCurrent > 0)
+    setValues({f: s.reportedFrequency, w: s.reportedPulseWidth, i: Math.round(s.reportedCurrent)});
+  const rows = snap.commands.filter(c => c.device === device).slice(0, 12).map(c => {
+    const q = c.requested, r = c.reported;
+    const origin = c.trigger === 'automatico' ? `<span class="warn" title="${c.ruleReason || ''}">automático · ${c.rule}</span>` : 'operador';
+    return `<tr><td>${c.commandId}</td><td>${origin}</td><td>${c.command === 'stopStimulation' ? 'parar' : 'configurar'}</td>
+      <td>${q ? `${q.f} Hz · ${q.w} µs · ${q.i / 10} mA` : '—'}</td>
+      <td>${r && r.f != null ? `${r.f} Hz · ${r.w} µs · ${r.i / 10} mA` : (r && r.state ? STATE_PT[r.state] || r.state : '—')}</td>
+      <td>${c.bridgeResult || '—'}${c.bridgeDetail ? ' (' + c.bridgeDetail + ')' : ''}</td>
+      <td class="${OUT[c.outcome] || ''}">${c.outcome.replace('_', ' ')}</td>
+      <td>${c.latencyMs != null ? c.latencyMs + ' ms' : '—'}</td></tr>`;
+  });
+  $('cmds').innerHTML = rows.join('') || '<tr><td colspan="8" class="muted">Nenhum comando nesta execução do serviço.</td></tr>';
+  automatic(d.automatic);
+  buttons(); draw();
+}
+function setOffline(off) { offline = off; document.body.classList.toggle('offline', off); }
+// Controle automático: o estado vem do serviço (persistido no Orion); o interruptor só o altera.
+const RULES = {A1: 'Bateria baixa'};
+let dismissedTrip = sessionStorage.getItem('dismissedTrip');
+function dismissTrip(at) { dismissedTrip = at; sessionStorage.setItem('dismissedTrip', at); render(); }
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch])); }
+function automatic(a) {
+  if (!a) return;
+  if (document.activeElement !== $('auto')) $('auto').checked = a.on;
+  $('auto-txt').textContent = a.on ? 'Controle automático: ligado' : 'Controle automático: desligado (sombra)';
+  $('auto-txt').className = a.on ? 'ok' : 'muted';
+  const items = a.alerts.map(x => {
+    const acting = x.acao === 'parar' && a.on;
+    const what = x.acao === 'parar' ? (a.on ? 'o gêmeo para a placa' : 'só alerta: automático desligado') : 'só alerta';
+    return `<div class="alert ${acting ? 'bad' : 'warn'}"><b>${x.regra} · ${RULES[x.regra] || ''}</b>${esc(x.motivo)} — ${what}.</div>`;
+  });
+  const last = a.lastAction;
+  if (last) {
+    // A interrupção fica em destaque até o operador dispensar ou aplicar um perfil depois dela.
+    const at = Date.parse(last.at), when = new Date(at).toLocaleTimeString();
+    const reapplied = snap.commands.some(c => c.device === device && c.command === 'configureChannel' && Date.parse(c.sentAt) > at);
+    if (!reapplied && dismissedTrip !== last.at)
+      items.unshift(`<div class="tripped" role="alert"><div class="ico">!</div><div class="txt">
+        <strong>Estimulação interrompida automaticamente</strong>
+        <span>${last.rule} · ${RULES[last.rule] || ''}: ${esc(last.reason)} — às ${when}</span></div>
+        <button type="button" onclick="dismissTrip('${esc(last.at)}')">Entendi</button></div>`);
+    else if (!items.length)
+      items.push(`<div class="alert muted"><b>Última ação automática</b>${last.rule} · ${esc(last.reason)} (${when})</div>`);
+  }
+  const html = items.join('');
+  if ($('alerts').dataset.html !== html) { $('alerts').innerHTML = html; $('alerts').dataset.html = html; }  // não reinicia a animação a cada consulta
+}
+$('auto').onchange = async () => {
+  try { await api('/modo', 'PUT', {dispositivo: device, automatico: $('auto').checked}); }
+  catch (e) { $('msg').textContent = e.message; $('msg').className = 'bad'; }
+  $('auto').blur(); poll();
+};
+function buttons() {
+  if (!snap) return;
+  const d = snap.devices[device], online = d.state.linkState === 'connected' && d.ageS != null && d.ageS <= 5;
+  $('apply').disabled = d.pending || !online || !(preview && preview.valido);
+  $('stop').disabled = d.pending || !online;
+  if (d.pending) { $('msg').textContent = 'Comando pendente: aguardando a ponte e a confirmação.'; $('msg').className = 'warn'; }
+  else if (/^(Comando pendente|Enviado|Parada enviada)/.test($('msg').textContent)) {
+    const last = snap.commands.find(c => c.device === device);
+    $('msg').textContent = last ? `Último comando: ${last.outcome.replace('_', ' ')}.` : '';
+    $('msg').className = last ? (OUT[last.outcome] || 'muted') : 'muted';
+  }
+}
+async function poll() {
+  try { snap = await api('/estado'); if (!$('f').min) { setupControls(snap.limits, snap.iMax); whatIf(); } render(); }
+  catch (e) {
+    $('link').textContent = 'serviço indisponível'; $('link').className = 'badge bad';
+    setOffline(true); battery(null); if ($('f').min) draw();
+  }
+}
+$('apply').onclick = async () => {
+  try { const e = await api('/aplicar', 'POST', {dispositivo: device, ...requested()}); $('msg').textContent = 'Enviado ' + e.commandId; touched = false; }
+  catch (e) { $('msg').textContent = e.message; $('msg').className = 'bad'; } poll();
+};
+$('stop').onclick = async () => {
+  try { const e = await api('/parar', 'POST', {dispositivo: device}); $('msg').textContent = 'Parada enviada ' + e.commandId; }
+  catch (e) { $('msg').textContent = e.message; $('msg').className = 'bad'; } poll();
+};
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

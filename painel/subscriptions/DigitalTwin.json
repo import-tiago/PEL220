@@ -1,0 +1,40 @@
+{
+  "description": "PEL220 FES gemeo historico DigitalTwin",
+  "subject": {
+    "entities": [
+      {
+        "idPattern": "^urn:ngsi-ld:DigitalTwin:StimGrasp-BLE-01$",
+        "type": "DigitalTwin"
+      }
+    ],
+    "condition": {
+      "attrs": [
+        "refStimulator",
+        "automaticControl",
+        "batteryThreshold",
+        "lastRule",
+        "lastReason",
+        "lastActionAt"
+      ],
+      "alterationTypes": [
+        "entityCreate",
+        "entityChange"
+      ]
+    }
+  },
+  "notification": {
+    "http": {
+      "url": "http://cygnus:5050/notify"
+    },
+    "attrs": [
+      "refStimulator",
+      "automaticControl",
+      "batteryThreshold",
+      "lastRule",
+      "lastReason",
+      "lastActionAt"
+    ],
+    "attrsFormat": "normalized"
+  },
+  "throttling": 0
+}

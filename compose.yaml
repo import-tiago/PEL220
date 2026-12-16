@@ -1,0 +1,3 @@
+name: pel220-fes
+include:
+  - path: ./painel/compose.yaml

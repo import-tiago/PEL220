@@ -1,0 +1,6 @@
+.env
+execucao/
+__pycache__/
+execucao-gemeo/*
+# dados dos ensaios de bancada (CSV, resumo e figura) entram no repositorio
+!execucao-gemeo/ensaio-*/

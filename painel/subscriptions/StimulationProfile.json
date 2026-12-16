@@ -1,0 +1,60 @@
+{
+  "description": "PEL220 FES gemeo historico StimulationProfile",
+  "subject": {
+    "entities": [
+      {
+        "idPattern": ".*",
+        "type": "StimulationProfile"
+      }
+    ],
+    "condition": {
+      "attrs": [
+        "refStimulator",
+        "commandId",
+        "channel",
+        "requestedFrequency",
+        "requestedPulseWidth",
+        "requestedCurrent",
+        "rampTime",
+        "requestedDuration",
+        "period",
+        "chargePerPhase",
+        "dutyCycle",
+        "slotTime",
+        "admissible",
+        "requestedAt",
+        "profileStatus",
+        "dataSource"
+      ],
+      "alterationTypes": [
+        "entityCreate",
+        "entityChange"
+      ]
+    }
+  },
+  "notification": {
+    "http": {
+      "url": "http://cygnus:5050/notify"
+    },
+    "attrs": [
+      "refStimulator",
+      "commandId",
+      "channel",
+      "requestedFrequency",
+      "requestedPulseWidth",
+      "requestedCurrent",
+      "rampTime",
+      "requestedDuration",
+      "period",
+      "chargePerPhase",
+      "dutyCycle",
+      "slotTime",
+      "admissible",
+      "requestedAt",
+      "profileStatus",
+      "dataSource"
+    ],
+    "attrsFormat": "normalized"
+  },
+  "throttling": 0
+}

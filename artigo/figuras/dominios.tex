@@ -1,0 +1,69 @@
+% Componentes do sistema nos domínios funcionais da ISO/IEC 30141.
+% Gerar nesta pasta: pdflatex dominios.tex
+\documentclass[border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  comp/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, inner sep=2pt, line width=0.5pt, fill=white},
+  dom/.style={draw, rounded corners=4pt, line width=0.7pt, inner xsep=4pt, inner ysep=3pt},
+  tit/.style={font=\sffamily\scriptsize\bfseries, inner sep=1pt},
+  seta/.style={{Stealth[length=1.5mm]}-{Stealth[length=1.5mm]}, line width=0.5pt, gray!60!black},
+  rot/.style={font=\sffamily\tiny, right=1pt, inner sep=1pt}]
+
+% Entidade física
+\node[tit, text=gray!40!black] (t1) at (0,0) {Entidade física};
+\node[comp, draw=gray!60!black, minimum width=34mm, below left=1.5mm and 1mm of t1.south] (placa) {\textbf{STIMGRASP}\\canal 1};
+\node[comp, draw=gray!60!black, minimum width=34mm, below right=1.5mm and 1mm of t1.south] (carga) {\textbf{Carga resistiva}\\1~k$\Omega$};
+\draw[line width=0.5pt, gray!60!black] (placa) -- (carga);
+\begin{scope}[on background layer]
+\node[dom, draw=gray!60!black, fill=gray!8, fit=(t1)(placa)(carga)] (d1) {};
+\end{scope}
+
+% Sensoriamento e controle
+\node[tit, text=orange!60!black, below=7mm of d1.south] (t2) {Sensoriamento e controle};
+\node[comp, draw=orange!70!black, minimum width=50mm, below=1.5mm of t2] (fw) {\textbf{\textit{Firmware} embarcado}\\estado, limites e parada};
+\begin{scope}[on background layer]
+\node[dom, draw=orange!70!black, fill=orange!8, fit=(t2)(fw)(placa.west|-fw)(carga.east|-fw)] (d2) {};
+\end{scope}
+
+% Acesso e intercâmbio
+\node[tit, text=blue!55!black, below=7mm of d2.south] (t3) {Acesso e intercâmbio};
+\node[comp, draw=blue!55!black, minimum width=22mm, below=1.5mm of t3] (mosq) {\textbf{Mosquitto}\\\textit{broker} MQTT};
+\node[comp, draw=blue!55!black, minimum width=22mm, left=2mm of mosq] (ponte) {\textbf{Ponte}\\BLE--MQTT};
+\node[comp, draw=blue!55!black, minimum width=22mm, right=2mm of mosq] (iota) {\textbf{IoT Agent}\\JSON};
+\draw[line width=0.5pt, blue!55!black] (ponte) -- (mosq) -- (iota);
+\begin{scope}[on background layer]
+\node[dom, draw=blue!55!black, fill=blue!6, fit=(t3)(ponte)(iota)(placa.west|-mosq)(carga.east|-mosq)] (d3) {};
+\end{scope}
+
+% Aplicação e serviço
+\node[tit, text=violet!70!black, below=7mm of d3.south] (t4) {Aplicação e serviço};
+\node[comp, draw=violet!70!black, minimum width=34mm, below left=1.5mm and 1mm of t4.south] (orion) {\textbf{Orion}\\contexto atual};
+\node[comp, draw=violet!70!black, minimum width=34mm, below right=1.5mm and 1mm of t4.south] (cygnus) {\textbf{Cygnus}\\histórico};
+\node[comp, draw=violet!70!black, minimum width=34mm, below=2.5mm of orion] (gemeo) {\textbf{Gêmeo digital}\\monitoramento e atuação};
+\node[comp, draw=violet!70!black, minimum width=34mm, below=2.5mm of cygnus] (grafana) {\textbf{Grafana}\\visualização do histórico};
+\draw[dashed, line width=0.5pt, violet!70!black] (orion) -- (cygnus);
+\draw[dashed, line width=0.5pt, violet!70!black] (orion) -- (gemeo);
+\draw[dashed, line width=0.5pt, violet!70!black] (cygnus) -- (grafana);
+\begin{scope}[on background layer]
+\node[dom, draw=violet!70!black, fill=violet!6, fit=(t4)(orion)(cygnus)(gemeo)(grafana)] (d4) {};
+\end{scope}
+
+% Usuário
+\node[tit, text=green!40!black, below=7mm of d4.south] (t5) {Usuário};
+\node[comp, draw=green!45!black, minimum width=50mm, below=1.5mm of t5] (op) {\textbf{Operador}\\navegador web};
+\begin{scope}[on background layer]
+\node[dom, draw=green!45!black, fill=green!7, fit=(t5)(op)(placa.west|-op)(carga.east|-op)] (d5) {};
+\end{scope}
+
+% Ligações entre domínios
+\draw[seta] (d1.south) -- (d2.north);
+\draw[seta] (d2.south) -- node[rot]{BLE} (d3.north);
+\draw[seta] (d3.south) -- node[rot]{NGSI-v2} (d4.north);
+\draw[seta] (d4.south) -- node[rot]{HTTP} (d5.north);
+\end{tikzpicture}
+\end{document}

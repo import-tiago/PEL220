@@ -1,0 +1,11 @@
+instante,configuracao,ciclo,f,w,i,t,resultado,aceitacao_ms,inicio_ms,parada_ms,deteccao_ms,regra,observacao
+2026-12-14T18:16:06.326+00:00,fiware_automatico,1,20,200,50,5000,confirmado,428,2145,373,482,A5,
+2026-12-14T18:16:10.445+00:00,fiware_automatico,2,20,200,50,5000,confirmado,447,765,382,2726,A5,
+2026-12-14T18:16:15.476+00:00,fiware_automatico,3,20,200,50,5000,confirmado,438,741,374,2692,A5,
+2026-12-14T18:16:20.638+00:00,fiware_automatico,4,20,200,50,5000,confirmado,439,1945,372,1488,A5,
+2026-12-14T18:16:25.660+00:00,fiware_automatico,5,20,200,50,5000,confirmado,428,1962,383,1475,A5,
+2026-12-14T18:16:30.735+00:00,fiware_automatico,6,20,200,50,5000,confirmado,478,803,380,2741,A5,
+2026-12-14T18:16:35.830+00:00,fiware_automatico,7,20,200,50,5000,confirmado,418,2100,379,1592,A5,
+2026-12-14T18:16:41.037+00:00,fiware_automatico,8,20,200,50,5000,confirmado,421,2146,381,1424,A5,
+2026-12-14T18:16:46.437+00:00,fiware_automatico,9,20,200,50,5000,confirmado,764,764,537,2905,A5,
+2026-12-14T18:16:51.916+00:00,fiware_automatico,10,20,200,50,5000,confirmado,417,2145,374,1639,A5,

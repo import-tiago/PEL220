@@ -1,0 +1,70 @@
+% Arquitetura do sistema (Figura 1 do artigo).
+% Gerar nesta pasta: pdflatex arquitetura.tex
+% Leiaute vertical em camadas: dispositivo externo, host Windows, Docker Compose e FIWARE.
+\documentclass[border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\pgfdeclarelayer{host}\pgfdeclarelayer{compose}\pgfdeclarelayer{interno}
+\pgfsetlayers{host,compose,interno,main}
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+  box/.style={draw, rounded corners=3pt, align=center, minimum height=9mm, inner sep=3pt, line width=0.6pt},
+  fisico/.style={box, minimum width=34mm, fill=gray!6, draw=gray!60!black},
+  ponte/.style={box, minimum width=34mm, fill=white, draw=gray!60!black},
+  broker/.style={box, minimum width=34mm, fill=orange!14, draw=orange!70!black},
+  fiware/.style={box, minimum width=34mm, fill=blue!9, draw=blue!55!black},
+  banco/.style={box, minimum width=19mm, fill=gray!12, draw=gray!55!black},
+  gemeo/.style={box, minimum width=22mm, fill=green!16, draw=green!45!black, minimum height=6mm},
+  seta/.style={{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}, line width=0.6pt},
+  ida/.style={-{Stealth[length=1.8mm]}, line width=0.6pt},
+  rot/.style={font=\sffamily\scriptsize, right=1pt, inner sep=1pt},
+  grupo/.style={rounded corners=5pt, inner xsep=6pt, inner ysep=5pt},
+  titulo/.style={font=\sffamily\scriptsize\bfseries, anchor=north west, inner sep=4pt}]
+
+% camadas, de cima para baixo
+\node[fisico] (placa)  at (0, 1.1)  {\textbf{STIMGRASP}\\dispositivo físico};
+\node[ponte]  (ponte)  at (0,-1.1)  {\textbf{Ponte BLE--MQTT}\\Python + bleak};
+\node[broker] (mosq)   at (0,-3.2)  {\textbf{Mosquitto}\\\textit{broker} MQTT};
+\node[fiware] (iota)   at (0,-5.2)  {\textbf{IoT Agent JSON}};
+\node[fiware] (orion)  at (0,-6.7)  {\textbf{Orion}\\Context Broker};
+\node[fiware, minimum width=19mm] (cygnus) at (2.65,-8.2) {\textbf{Cygnus}};
+\node[banco]  (mongo)  at (-3.5,-6.7) {MongoDB};
+\node[banco]  (mysql)  at (2.65,-9.85) {MySQL};
+\node[banco]  (grafana) at (2.65,-11.35) {Grafana};
+\node[font=\sffamily\footnotesize, align=center] (gtit) at (-0.4,-10.2) {\textbf{Gêmeo digital}\\serviço Python};
+\node[gemeo, below=2pt of gtit] (gui) {interface web};
+
+\coordinate (fwdir) at (4.25,-8.2);
+% ligações
+\draw[seta] (placa) -- node[rot]{BLE} (ponte);
+\draw[seta] (ponte) -- node[rot]{MQTT} (mosq);
+\draw[seta] (mosq) -- node[rot]{MQTT} (iota);
+\draw[seta] (iota) -- node[rot]{NGSI-v2} (orion);
+\draw[dashed, line width=0.6pt, gray!60!black] (mongo) -- (orion);
+\draw[ida] (orion.east) -- (orion.east -| cygnus.north) -- node[rot]{notificação} (cygnus.north);
+\draw[ida] (cygnus) -- (mysql);
+\draw[ida] (mysql) -- (grafana);
+
+% grupos (fundo): FIWARE dentro do Compose, Compose dentro do host Windows
+\begin{pgfonlayer}{interno}
+\node[grupo, draw=blue!55!black, dashed, fill=blue!4, line width=0.6pt,
+  fit=(iota)(orion)(cygnus)(fwdir), inner ysep=7pt, yshift=3pt] (fw) {};
+\node[titulo, text=blue!55!black] at (fw.north west) {FIWARE};
+\node[grupo, draw=green!45!black, fill=green!6, line width=0.6pt, fit=(gtit)(gui), inner sep=4pt] (gem) {};
+\end{pgfonlayer}
+\begin{pgfonlayer}{compose}
+\node[grupo, draw=teal!60!black, dashed, fill=white, line width=0.6pt,
+  fit=(mosq)(fw)(mongo)(gem)(grafana), inner xsep=7pt, inner ysep=9pt, yshift=4pt] (compose) {};
+\node[titulo, text=teal!60!black] at (compose.north west) {Docker Compose (Docker Desktop)};
+\end{pgfonlayer}
+\begin{pgfonlayer}{host}
+\node[grupo, draw=blue!40!gray, very thick, fill=blue!3,
+  fit=(ponte)(compose), inner xsep=6pt, inner ysep=9pt, yshift=4pt] (host) {};
+\node[titulo, text=blue!40!gray!70!black] at (host.north west) {PC com Windows 11 (host)};
+\end{pgfonlayer}
+\draw[seta] (orion.south) -- node[font=\sffamily\scriptsize, left=1pt, inner sep=1pt, pos=0.86]{HTTP (NGSI-v2)} (orion.south |- gem.north);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,40 @@
+{
+  "description": "PEL220 FES gemeo historico Stimulator",
+  "subject": {
+    "entities": [
+      {
+        "idPattern": "^urn:ngsi-ld:Stimulator:StimGrasp-BLE-01$",
+        "type": "Stimulator"
+      }
+    ],
+    "condition": {
+      "attrs": [
+        "receivedAt",
+        "linkState"
+      ],
+      "alterationTypes": [
+        "entityCreate",
+        "entityChange"
+      ]
+    }
+  },
+  "notification": {
+    "http": {
+      "url": "http://cygnus:5050/notify"
+    },
+    "attrs": [
+      "reportedState",
+      "faultCode",
+      "batteryFraction",
+      "channelActive",
+      "reportedFrequency",
+      "reportedPulseWidth",
+      "reportedCurrent",
+      "receivedAt",
+      "linkState",
+      "dataSource"
+    ],
+    "attrsFormat": "normalized"
+  },
+  "throttling": 0
+}

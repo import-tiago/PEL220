@@ -1,0 +1,12 @@
+# Credenciais locais nunca entram no repositório
+.env
+
+# Ambientes e caches
+.venv/
+__pycache__/
+*.pyc
+.history/
+
+# Metadados do Windows
+desktop.ini
+Thumbs.db

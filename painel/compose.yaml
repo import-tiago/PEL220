@@ -1,0 +1,190 @@
+name: pel220-fes
+services:
+  credenciais:
+    build: ./app
+    environment:
+      FES_DB_PASSWORD: ${FES_DB_PASSWORD:-}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+    volumes:
+      - credenciais:/run/fes
+    command: ["python", "inicializar.py", "credenciais"]
+
+  orion:
+    image: quay.io/fiware/orion:4.1.0
+    hostname: orion
+    depends_on:
+      mongo-db:
+        condition: service_healthy
+    ports:
+      - "1027:1026" # API NGSI v2
+    command: -dbURI mongodb://mongo-db -logLevel DEBUG
+    tmpfs:
+      - /tmp # PID-file do Orion; sem isso, um desligamento abrupto do Docker impede o reinício
+    healthcheck:
+      test: curl --fail -s http://orion:1026/version || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
+  mongo-db:
+    image: mongo:6.0
+    hostname: mongo-db
+    volumes:
+      - mongo-db:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  iot-agent:
+    image: quay.io/fiware/iotagent-json:3.7.0-distroless
+    hostname: iot-agent-json
+    depends_on:
+      orion:
+        condition: service_healthy
+      mongo-db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    ports:
+      - "4042:4041" # API de provisionamento
+    environment:
+      - IOTA_CB_HOST=orion
+      - IOTA_CB_PORT=1026
+      - IOTA_NORTH_PORT=4041
+      - IOTA_REGISTRY_TYPE=mongodb
+      - IOTA_LOG_LEVEL=DEBUG
+      - IOTA_MONGO_HOST=mongo-db
+      - IOTA_MONGO_PORT=27017
+      - IOTA_MONGO_DB=iotagentjson
+      - IOTA_MQTT_HOST=mosquitto
+      - IOTA_MQTT_PORT=1883
+      - IOTA_DEFAULT_TRANSPORT=MQTT
+      - IOTA_PROVIDER_URL=http://iot-agent-json:4041
+      - IOTA_DEFAULT_RESOURCE=/iot/json
+      - IOTA_TIMESTAMP=true
+      - IOTA_CB_NGSI_VERSION=v2
+      - IOTA_AUTOCAST=true
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    hostname: mosquitto
+    ports:
+      - "1884:1883" # MQTT da ponte BLE (no computador)
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+
+  cygnus:
+    image: quay.io/fiware/cygnus-ngsi:3.11.0
+    hostname: cygnus
+    entrypoint: ["/bin/sh", "/opt/fes/cygnus-local.sh"]
+    volumes:
+      - credenciais:/run/fes:ro
+      - ./app/cygnus-local.sh:/opt/fes/cygnus-local.sh:ro
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "5051:5050" # notificações do Orion
+      - "5081:5080" # API de gerenciamento (GET /v1/version)
+    environment:
+      - CYGNUS_MYSQL_SERVICE_PORT=5050
+      - CYGNUS_MYSQL_HOST=mysql-db
+      - CYGNUS_MYSQL_PORT=3306
+      - CYGNUS_MYSQL_USER=fes
+      - CYGNUS_SERVICE_PORT=5050
+      - CYGNUS_API_PORT=5080
+      - CYGNUS_LOG_LEVEL=INFO
+      - CYGNUS_MYSQL_DATA_MODEL=dm-by-entity-type
+      - CYGNUS_MYSQL_ENABLE_ENCODING=false
+      - CYGNUS_MYSQL_ENABLE_LOWERCASE=false
+      - CYGNUS_MYSQL_ATTR_PERSISTENCE=row
+      - CYGNUS_MYSQL_BATCH_SIZE=1
+      - CYGNUS_MYSQL_BATCH_TIMEOUT=1
+    healthcheck:
+      test: curl --fail -s http://localhost:5080/v1/version || exit 1
+      interval: 10s
+
+  mysql-db:
+    image: mysql:8.0
+    hostname: mysql-db
+    depends_on:
+      credenciais:
+        condition: service_completed_successfully
+    environment:
+      - MYSQL_ROOT_PASSWORD_FILE=/run/fes/mysql-root-password
+      - MYSQL_ROOT_HOST=localhost
+      - MYSQL_DATABASE=pel220_fes
+      - MYSQL_USER=fes
+      - MYSQL_PASSWORD_FILE=/run/fes/mysql-password
+    volumes:
+      - mysql-db:/var/lib/mysql
+      - credenciais:/run/fes:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h localhost -ufes -p\"$$(cat /run/fes/mysql-password)\" -e \"SELECT 1\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    hostname: grafana
+    entrypoint: ["/bin/sh", "/opt/fes/grafana-local.sh"]
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=pel220lab
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+    volumes:
+      - credenciais:/run/fes:ro
+      - ./app/grafana-local.sh:/opt/fes/grafana-local.sh:ro
+      - grafana-data:/var/lib/grafana
+
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  gemeo:
+    build: ./app
+    hostname: gemeo
+    depends_on:
+      cygnus:
+        condition: service_healthy
+      iot-agent:
+        condition: service_started
+      orion:
+        condition: service_healthy
+    ports:
+      - "8082:8082" # pagina e API do gemeo
+    environment:
+      - GEMEO_I_MAX=461 # 0,1 mA: corrente total da placa (46,1 mA)
+      - GEMEO_W_MAX=500 # us, largura de cada fase
+      - GEMEO_F_MAX=50  # Hz
+    volumes:
+      - credenciais:/run/fes:ro
+      - ./subscriptions:/work/subscriptions:ro
+      - ../modelo-dados:/work/modelo-dados:ro
+      - ../ponte:/work/ponte:ro
+      - ./sql:/work/sql:ro
+      - ./execucao-gemeo:/work/evidencias-gemeo
+    command: ["python", "gemeo.py", "servir"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8082/saude', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  credenciais:
+  mongo-db:
+  mosquitto-data:
+  mysql-db:
+  grafana-data:

@@ -1,0 +1,432 @@
+{
+  "uid": "pel220-gemeo",
+  "title": "PEL220 - Gêmeo digital do STIMGRASP",
+  "tags": [
+    "PEL220",
+    "FES",
+    "gemeo"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "description": "Histórico do gêmeo do canal 1. Parâmetros informados pela placa; não é corrente medida. Origem: placa física por BLE.",
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "Dispositivo",
+        "type": "query",
+        "datasource": {
+          "type": "mysql",
+          "uid": "fes-mysql"
+        },
+        "query": "SELECT DISTINCT entityId AS __text, entityId AS __value FROM Stimulator WHERE entityId LIKE 'urn:ngsi-ld:Stimulator:StimGrasp-BLE-%' ORDER BY entityId",
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "A placa aceitou o perfil pedido?",
+      "type": "table",
+      "datasource": {
+        "type": "mysql",
+        "uid": "fes-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "fes-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (\n SELECT *, ROW_NUMBER() OVER (PARTITION BY entityId, attrName ORDER BY CAST(recvTimeTs AS UNSIGNED) DESC) AS rowRank\n FROM StimulationEvent WHERE entityId LIKE 'urn:ngsi-ld:StimulationEvent:Gemeo-%'\n), events AS (\n SELECT entityId,\n MAX(CASE WHEN attrName='refStimulator' THEN attrValue END) AS stimulator,\n MAX(CASE WHEN attrName='requestId' THEN attrValue END) AS pedido,\n MAX(CASE WHEN attrName='eventTime' THEN CAST(attrValue AS DECIMAL(20,3)) END) AS eventTime,\n MAX(CASE WHEN attrName='eventType' THEN attrValue END) AS comando,\n MAX(CASE WHEN attrName='requestedFrequency' THEN attrValue END) AS rf,\n MAX(CASE WHEN attrName='requestedPulseWidth' THEN attrValue END) AS rw,\n MAX(CASE WHEN attrName='requestedCurrent' THEN attrValue END) AS ri,\n MAX(CASE WHEN attrName='reportedFrequency' THEN attrValue END) AS pf,\n MAX(CASE WHEN attrName='reportedPulseWidth' THEN attrValue END) AS pw,\n MAX(CASE WHEN attrName='reportedCurrent' THEN attrValue END) AS pi,\n MAX(CASE WHEN attrName='bridgeResult' THEN attrValue END) AS ponte,\n MAX(CASE WHEN attrName='outcome' THEN attrValue END) AS resultado,\n MAX(CASE WHEN attrName='latency' THEN CAST(attrValue AS UNSIGNED) END) AS latencia,\n MAX(CASE WHEN attrName='stimulating' THEN attrValue END) AS estimulando,\n MAX(CASE WHEN attrName='timeToStimulation' THEN CAST(attrValue AS UNSIGNED) END) AS ate_estimular\n FROM latest WHERE rowRank=1 GROUP BY entityId\n)\nSELECT FROM_UNIXTIME(eventTime) AS instante, pedido, comando,\n CONCAT(rf, ' Hz / ', rw, ' us / ', ri, ' mA') AS solicitado,\n CONCAT(pf, ' Hz / ', pw, ' us / ', pi, ' mA') AS aceito,\n ponte, resultado, latencia AS latencia_ms, estimulando, ate_estimular AS ate_estimular_ms\nFROM events WHERE stimulator=${device:sqlstring} AND $__unixEpochFilter(eventTime)\nORDER BY eventTime DESC;\n"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resultado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "confirmado": {
+                        "color": "green"
+                      },
+                      "limitado": {
+                        "color": "yellow"
+                      },
+                      "divergente": {
+                        "color": "red"
+                      },
+                      "rejeitado": {
+                        "color": "red"
+                      },
+                      "sem_confirmacao": {
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latencia_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ate_estimular_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 2,
+      "title": "Como variaram f, w e i aceitos pela placa?",
+      "type": "timeseries",
+      "datasource": {
+        "type": "mysql",
+        "uid": "fes-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "fes-mysql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH snapshots AS (\n SELECT entityId, recvTimeTs,\n MAX(CASE WHEN attrName='receivedAt' THEN CAST(attrValue AS DECIMAL(20,3)) END) AS eventTime,\n MAX(CASE WHEN attrName='linkState' THEN attrValue END) AS enlace,\n MAX(CASE WHEN attrName='reportedFrequency' THEN CAST(attrValue AS DECIMAL(10,1)) END) AS f,\n MAX(CASE WHEN attrName='reportedPulseWidth' THEN CAST(attrValue AS DECIMAL(10,1)) END) AS w,\n MAX(CASE WHEN attrName='reportedCurrent' THEN CAST(attrValue AS DECIMAL(10,1)) END) AS i\n FROM Stimulator WHERE entityId=${device:sqlstring} GROUP BY entityId, recvTimeTs\n)\nSELECT DISTINCT eventTime AS time, f AS `Frequencia (Hz)`, w AS `Largura (us)`, i AS `Corrente (mA)`\nFROM snapshots WHERE eventTime IS NOT NULL AND enlace='connected' AND f IS NOT NULL\nAND $__unixEpochFilter(eventTime) ORDER BY time ASC;\n"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Frequencia (Hz)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "hertz"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Largura (us)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Corrente (mA)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "mamp"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Qual era o estado da placa e do enlace?",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "mysql",
+        "uid": "fes-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "fes-mysql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH snapshots AS (\n SELECT entityId, recvTimeTs,\n MAX(CASE WHEN attrName='receivedAt' THEN CAST(attrValue AS DECIMAL(20,3)) END) AS eventTime,\n MAX(CASE WHEN attrName='reportedState' THEN attrValue END) AS estado,\n MAX(CASE WHEN attrName='linkState' THEN attrValue END) AS enlace\n FROM Stimulator WHERE entityId=${device:sqlstring} GROUP BY entityId, recvTimeTs\n)\nSELECT DISTINCT eventTime AS time,\n CASE WHEN enlace='connected' THEN estado ELSE 'SEM_DADOS' END AS `Estado informado`,\n enlace AS Enlace\nFROM snapshots WHERE eventTime IS NOT NULL AND $__unixEpochFilter(eventTime) ORDER BY time ASC;\n"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "IDLE": {
+                  "text": "Parada",
+                  "color": "blue"
+                },
+                "STARTING": {
+                  "text": "Partida",
+                  "color": "yellow"
+                },
+                "RUNNING": {
+                  "text": "Em execução",
+                  "color": "green"
+                },
+                "STOPPING": {
+                  "text": "Parando",
+                  "color": "orange"
+                },
+                "FAULT": {
+                  "text": "Falha",
+                  "color": "red"
+                },
+                "SEM_DADOS": {
+                  "text": "Sem dados",
+                  "color": "gray"
+                },
+                "connected": {
+                  "text": "Conectada",
+                  "color": "green"
+                },
+                "disconnected": {
+                  "text": "Desconectada",
+                  "color": "red"
+                },
+                "no_response": {
+                  "text": "Sem resposta",
+                  "color": "orange"
+                },
+                "unknown": {
+                  "text": "Desconhecido",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "gray"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "rowHeight": 0.8
+      }
+    },
+    {
+      "id": 4,
+      "title": "O gêmeo interrompeu a estimulação automaticamente? Por quê?",
+      "type": "table",
+      "datasource": {
+        "type": "mysql",
+        "uid": "fes-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "fes-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (\n SELECT *, ROW_NUMBER() OVER (PARTITION BY entityId, attrName ORDER BY CAST(recvTimeTs AS UNSIGNED) DESC) AS rowRank\n FROM StimulationEvent WHERE entityId LIKE 'urn:ngsi-ld:StimulationEvent:Gemeo-%'\n), events AS (\n SELECT entityId,\n MAX(CASE WHEN attrName='refStimulator' THEN attrValue END) AS stimulator,\n MAX(CASE WHEN attrName='requestId' THEN attrValue END) AS pedido,\n MAX(CASE WHEN attrName='eventTime' THEN CAST(attrValue AS DECIMAL(20,3)) END) AS eventTime,\n MAX(CASE WHEN attrName='trigger' THEN attrValue END) AS origem,\n MAX(CASE WHEN attrName='rule' THEN attrValue END) AS regra,\n MAX(CASE WHEN attrName='ruleReason' THEN attrValue END) AS motivo,\n MAX(CASE WHEN attrName='outcome' THEN attrValue END) AS resultado,\n MAX(CASE WHEN attrName='latency' THEN CAST(attrValue AS UNSIGNED) END) AS latencia\n FROM latest WHERE rowRank=1 GROUP BY entityId\n)\nSELECT FROM_UNIXTIME(eventTime) AS instante, pedido, regra, motivo, resultado, latencia AS latencia_ms\nFROM events WHERE stimulator=${device:sqlstring} AND origem='automatico' AND $__unixEpochFilter(eventTime)\nORDER BY eventTime DESC;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resultado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "confirmado": {
+                        "color": "green"
+                      },
+                      "limitado": {
+                        "color": "yellow"
+                      },
+                      "divergente": {
+                        "color": "red"
+                      },
+                      "rejeitado": {
+                        "color": "red"
+                      },
+                      "sem_confirmacao": {
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latencia_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "description": "Paradas enviadas pelo controle automático do gêmeo, com a regra que disparou (A1) e o tempo até a parada confirmada."
+    }
+  ]
+}

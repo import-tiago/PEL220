@@ -1,0 +1,41 @@
+{
+  "description": "PEL220 FES gemeo notificacao Stimulator",
+  "subject": {
+    "entities": [
+      {
+        "idPattern": "^urn:ngsi-ld:Stimulator:StimGrasp-BLE-01$",
+        "type": "Stimulator"
+      }
+    ],
+    "condition": {
+      "attrs": [],
+      "alterationTypes": [
+        "entityCreate",
+        "entityChange"
+      ]
+    }
+  },
+  "notification": {
+    "http": {
+      "url": "http://gemeo:8082/notificacao"
+    },
+    "attrs": [
+      "reportedState",
+      "faultCode",
+      "batteryFraction",
+      "channelActive",
+      "reportedFrequency",
+      "reportedPulseWidth",
+      "reportedCurrent",
+      "receivedAt",
+      "linkState",
+      "dataSource",
+      "configureChannel_status",
+      "configureChannel_info",
+      "stopStimulation_info",
+      "queryStatus_info"
+    ],
+    "attrsFormat": "keyValues"
+  },
+  "throttling": 0
+}

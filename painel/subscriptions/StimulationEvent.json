@@ -1,0 +1,72 @@
+{
+  "description": "PEL220 FES gemeo historico StimulationEvent",
+  "subject": {
+    "entities": [
+      {
+        "idPattern": "^urn:ngsi-ld:StimulationEvent:Gemeo-",
+        "type": "StimulationEvent"
+      }
+    ],
+    "condition": {
+      "attrs": [
+        "refStimulator",
+        "refStimulationProfile",
+        "requestId",
+        "eventType",
+        "eventTime",
+        "bridgeResult",
+        "outcome",
+        "latency",
+        "requestedFrequency",
+        "requestedPulseWidth",
+        "requestedCurrent",
+        "reportedFrequency",
+        "reportedPulseWidth",
+        "reportedCurrent",
+        "reportedState",
+        "dataSource",
+        "electricalMeasurement",
+        "stimulating",
+        "timeToStimulation",
+        "trigger",
+        "rule",
+        "ruleReason"
+      ],
+      "alterationTypes": [
+        "entityCreate",
+        "entityChange"
+      ]
+    }
+  },
+  "notification": {
+    "http": {
+      "url": "http://cygnus:5050/notify"
+    },
+    "attrs": [
+      "refStimulator",
+      "refStimulationProfile",
+      "requestId",
+      "eventType",
+      "eventTime",
+      "bridgeResult",
+      "outcome",
+      "latency",
+      "requestedFrequency",
+      "requestedPulseWidth",
+      "requestedCurrent",
+      "reportedFrequency",
+      "reportedPulseWidth",
+      "reportedCurrent",
+      "reportedState",
+      "dataSource",
+      "electricalMeasurement",
+      "stimulating",
+      "timeToStimulation",
+      "trigger",
+      "rule",
+      "ruleReason"
+    ],
+    "attrsFormat": "normalized"
+  },
+  "throttling": 0
+}

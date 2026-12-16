@@ -1,0 +1,40 @@
+{
+  "id": "urn:ngsi-ld:DigitalTwin:Example-01",
+  "type": "DigitalTwin",
+  "refStimulator": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Stimulator:StimGrasp-BLE-01"
+  },
+  "automaticControl": {
+    "type": "Boolean",
+    "value": true
+  },
+  "batteryThreshold": {
+    "type": "Number",
+    "value": 0.2,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C62"
+      }
+    }
+  },
+  "lastRule": {
+    "type": "Text",
+    "value": "A1"
+  },
+  "lastReason": {
+    "type": "Text",
+    "value": "bateria em 12%, igual ou abaixo de 15%"
+  },
+  "lastActionAt": {
+    "type": "Number",
+    "value": 1796083200.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "SEC"
+      }
+    }
+  }
+}

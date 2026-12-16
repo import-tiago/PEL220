@@ -1,0 +1,119 @@
+{
+  "devices": [
+    {
+      "device_id": "stimgrasp-ble01",
+      "entity_name": "urn:ngsi-ld:Stimulator:StimGrasp-BLE-01",
+      "entity_type": "Stimulator",
+      "transport": "MQTT",
+      "apikey": "pel220fes",
+      "attributes": [
+        {
+          "object_id": "st",
+          "name": "reportedState",
+          "type": "Text"
+        },
+        {
+          "object_id": "fc",
+          "name": "faultCode",
+          "type": "Number"
+        },
+        {
+          "object_id": "b",
+          "name": "batteryFraction",
+          "type": "Number",
+          "metadata": {
+            "unitCode": {
+              "type": "Text",
+              "value": "C62"
+            }
+          }
+        },
+        {
+          "object_id": "a",
+          "name": "channelActive",
+          "type": "Boolean"
+        },
+        {
+          "object_id": "f",
+          "name": "reportedFrequency",
+          "type": "Number",
+          "metadata": {
+            "unitCode": {
+              "type": "Text",
+              "value": "HTZ"
+            }
+          }
+        },
+        {
+          "object_id": "w",
+          "name": "reportedPulseWidth",
+          "type": "Number",
+          "metadata": {
+            "unitCode": {
+              "type": "Text",
+              "value": "B98"
+            }
+          }
+        },
+        {
+          "object_id": "i",
+          "name": "reportedCurrent",
+          "type": "Number",
+          "metadata": {
+            "unitCode": {
+              "type": "Text",
+              "value": "4K"
+            }
+          }
+        },
+        {
+          "object_id": "rx",
+          "name": "receivedAt",
+          "type": "Number",
+          "metadata": {
+            "unitCode": {
+              "type": "Text",
+              "value": "SEC"
+            }
+          }
+        },
+        {
+          "object_id": "ln",
+          "name": "linkState",
+          "type": "Text"
+        }
+      ],
+      "commands": [
+        {
+          "name": "configureChannel",
+          "type": "command"
+        },
+        {
+          "name": "stopStimulation",
+          "type": "command"
+        },
+        {
+          "name": "queryStatus",
+          "type": "command"
+        }
+      ],
+      "static_attributes": [
+        {
+          "name": "dataSource",
+          "type": "Text",
+          "value": "physical_ble"
+        },
+        {
+          "name": "electricalMeasurement",
+          "type": "Text",
+          "value": "not_measured"
+        },
+        {
+          "name": "channel",
+          "type": "Number",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "id": "urn:ngsi-ld:StimulationProfile:Example-C1",
+  "type": "StimulationProfile",
+  "refStimulator": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Stimulator:StimGrasp-BLE-01"
+  },
+  "commandId": {
+    "type": "Text",
+    "value": "Example-C1"
+  },
+  "channel": {
+    "type": "Number",
+    "value": 1
+  },
+  "requestedFrequency": {
+    "type": "Number",
+    "value": 30,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "HTZ"
+      }
+    }
+  },
+  "requestedPulseWidth": {
+    "type": "Number",
+    "value": 300,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "B98"
+      }
+    }
+  },
+  "requestedCurrent": {
+    "type": "Number",
+    "value": 5.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "4K"
+      }
+    }
+  },
+  "rampTime": {
+    "type": "Number",
+    "value": 500,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C26"
+      }
+    }
+  },
+  "requestedDuration": {
+    "type": "Number",
+    "value": 10000,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C26"
+      }
+    }
+  },
+  "period": {
+    "type": "Number",
+    "value": 33.333,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C26"
+      }
+    }
+  },
+  "chargePerPhase": {
+    "type": "Number",
+    "value": 1.5,
+    "metadata": {
+      "unitText": {
+        "type": "Text",
+        "value": "uC"
+      }
+    }
+  },
+  "dutyCycle": {
+    "type": "Number",
+    "value": 0.018,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "C62"
+      }
+    }
+  },
+  "slotTime": {
+    "type": "Number",
+    "value": 7550,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "B98"
+      }
+    }
+  },
+  "admissible": {
+    "type": "Boolean",
+    "value": true
+  },
+  "requestedAt": {
+    "type": "Number",
+    "value": 1796083200.0,
+    "metadata": {
+      "unitCode": {
+        "type": "Text",
+        "value": "SEC"
+      }
+    }
+  },
+  "profileStatus": {
+    "type": "Text",
+    "value": "confirmado"
+  },
+  "dataSource": {
+    "type": "Text",
+    "value": "physical_ble"
+  }
+}

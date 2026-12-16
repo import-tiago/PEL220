@@ -1,0 +1,373 @@
+% =============================================================================
+%  main.tex — artigo do projeto final da PEL 220, no modelo INOVA FEI (tcc.cls,
+%  sem alteração). Compilar com latexmk -pdf main (Biber).
+% =============================================================================
+\documentclass{tcc}
+\lhead{PEL 220 -- Internet das Coisas e Gêmeos Digitais}
+\renewcommand{\inovasemestre}{Projeto final -- 2026}
+\addbibresource{referencias.bib}
+% DOI sem quebra de linha após hífen: na cópia do PDF, o hífen da quebra se perdia
+% (ex.: S1474-4422 virava S14744422, um DOI inexistente).
+\setcounter{biburlbigbreakpenalty}{10000}
+% Sem espaço elástico entre os caracteres do DOI, para que a cópia não insira espaços.
+\setlength{\biburlbigskip}{0mu}\setlength{\biburlnumskip}{0mu}
+\setlength{\biburlucskip}{0mu}\setlength{\biburllcskip}{0mu}
+
+\usepackage{array}
+\newlength{\colparindent}\AtBeginDocument{\setlength{\colparindent}{\parindent}}
+\raggedbottom % evita colunas esticadas pelos flutuantes
+% \input expansível, para inserir linhas geradas dentro de tabular sem criar linha vazia.
+
+% O tcc.cls escreve "Palavras-chaves"; a forma correta é "Palavras-chave".
+% Mesma formatação do modelo, redefinida aqui para não alterar o tcc.cls.
+\renewcommand{\keyword}[1]{
+  \noindent\helvet{\fontsize{12}{20}\selectfont\textbf{\textcolor{azulFEI}{Palavras-chave:}}} #1 \vspace{25pt}
+}
+
+% Orientação do modelo: aparece em vermelho no PDF. Não pode restar nenhum uso na entrega.
+\newcommand{\preencher}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+% --------------------------- CAPA DO ARTIGO ---------------------------------
+\inovacapa{
+\inovatitle{Desenvolvimento e avaliação experimental de um gêmeo digital para estimulação elétrica funcional}
+
+\autores{Tiago de Paula Silva$^1$}
+
+\filiacao{$^1$ Programa de Pós-Graduação em Engenharia Elétrica -- Centro Universitário FEI}
+
+\email{tpsilva@fei.edu.br}
+
+\orientador{Professor: Prof. Dr. Rafael Gomes Alves}
+
+\filiacao{PEL 220 -- Internet das Coisas e Gêmeos Digitais, Centro Universitário FEI}
+
+\email{ralves@fei.edu.br}
+
+\resumo{Este trabalho investiga a viabilidade da integração de um estimulador elétrico funcional físico a um gêmeo digital implementado sobre a plataforma IoT FIWARE, capaz de verificar se o estado reportado pelo dispositivo corresponde ao resultado esperado dos comandos enviados e de interromper automaticamente a eletroestimulação quando o nível de carga da bateria atinge ou fica abaixo de um limiar configurável, respeitando os requisitos temporais definidos para a operação em bancada. O STIMGRASP, estimulador elétrico funcional de oito canais desenvolvido no Centro Universitário FEI, que aplica pulsos elétricos para contrair músculos e auxiliar movimentos na reabilitação, foi ligado à plataforma por Bluetooth de baixa energia (BLE) e pelo protocolo de mensagens MQTT. Em bancada, com carga resistiva e sem pacientes, os 40 comandos de configuração e de parada enviados pelo FIWARE foram confirmados pelo estado informado pela placa, contra 29 de 30 no comando direto por BLE. O FIWARE acrescentou 33~ms à mediana do tempo de aceitação da configuração e 76~ms à da confirmação da parada, e a interrupção automática da eletroestimulação teve mediana de 806~ms, abaixo dos requisitos temporais de bancada, de 4 a 12~s. A integração mostrou-se viável em laboratório (TRL 4, nível de prontidão tecnológica), com confirmação lógica, pois a placa não mede a corrente.}
+
+\keyword{gêmeo digital, estimulação elétrica funcional, FIWARE, MQTT, Bluetooth de baixa energia, latência}
+}
+
+% =============================================================================
+\section{Introdução}
+O acidente vascular cerebral teve 12,2 milhões de casos novos em 2019 e é a terceira causa de morte e incapacidade combinadas no mundo \cite{feigin2021}. A estimulação elétrica funcional (FES, do inglês \textit{functional electrical stimulation}) aplica estímulos elétricos para produzir contração muscular e assistir movimentos funcionais, na reabilitação de pessoas com tetraplegia ou hemiplegia \cite{barelli2023}. O STIMGRASP é um estimulador de oito canais, alimentado por bateria e controlado por aplicativo móvel \cite{barelli2023}. Na versão usada neste trabalho, a comunicação é por Bluetooth de baixa energia (BLE, do inglês \textit{Bluetooth Low Energy}).
+
+No STIMGRASP, o aplicativo envia o perfil de eletroestimulação (frequência f, largura de cada fase do pulso bifásico w e corrente de pico i), mas não guarda histórico, não compara o perfil solicitado com o aceito pelo \textit{firmware}, programa embarcado na placa, nem interrompe automaticamente a eletroestimulação. Uma plataforma de Internet das Coisas (IoT) pode acrescentar histórico, comando pela rede e atuação automática, mas alonga o caminho de cada comando, que passa pelo \textit{broker} MQTT, pelo IoT Agent e pelo Orion antes de chegar à placa. O problema tem, assim, duas dimensões: a funcional, se a integração permite verificar os comandos e atuar automaticamente sobre a eletroestimulação, e a temporal, quanto a plataforma acrescenta às latências de comunicação e de atuação em relação ao BLE direto.
+
+Os trabalhos analisados abordam a FES sem fio, os gêmeos digitais na reabilitação e as plataformas IoT de telessaúde, mas não apresentam evidências experimentais que permitam avaliar, de forma conjunta, a viabilidade funcional e temporal da integração dessas tecnologias (Seção~\ref{sec:fundamentacao}).
+
+A pergunta de pesquisa é se essa integração é viável nas duas dimensões, com um gêmeo digital sobre o FIWARE que verifique os comandos pelo estado reportado pelo dispositivo e interrompa a eletroestimulação quando a bateria atinge ou fica abaixo de um limiar configurável, dentro dos requisitos temporais de bancada. O objetivo é implementar essa integração com o STIMGRASP e avaliá-la em bancada.
+
+As contribuições deste trabalho são:
+\begin{itemize}
+  \item Uma plataforma IoT em FIWARE que comanda o canal 1 do STIMGRASP e confirma cada comando pelo estado informado pela placa (Seção~\ref{sec:arquitetura}).
+  \item Um gêmeo digital que interrompe a eletroestimulação quando a bateria informada atinge um limiar configurável (Seção~\ref{sec:gemeo}).
+  \item Evidência experimental de bancada nas duas dimensões, pela plataforma e por BLE direto (Seção~\ref{sec:avaliacao}).
+\end{itemize}
+
+% =============================================================================
+% Página 2 montada à mão: Seção II.A na coluna da esquerda, II.B na da direita
+% e a Tabela 1 na largura total, logo abaixo das duas colunas.
+\twocolumn[{%
+\noindent\begin{minipage}[t]{\columnwidth}\setlength{\parindent}{\colparindent}
+\section{Fundamentação e trabalhos relacionados}
+\label{sec:fundamentacao}
+
+\vspace{6pt} % mais espaço entre o título da seção e a subseção A
+\subsection{Conceitos}
+A ISO/IEC 30173 define gêmeo digital como a representação digital de uma entidade-alvo com conexões de dados que permitem a convergência entre os estados físico e digital a uma taxa de sincronização apropriada \cite{iso30173}. A definição não exige simulação nem visualização 3D, e sim convergência a uma taxa adequada à decisão apoiada. Neste trabalho, a decisão é aplicar, manter ou interromper um perfil de eletroestimulação.
+
+Kritzinger et al.\ \cite{kritzinger2018} classificam as representações digitais pelo nível de integração dos dados entre os objetos físico e digital. No modelo digital, toda troca de dados é manual. Na sombra digital, há fluxo automático num só sentido, e uma mudança no objeto físico altera o digital. No gêmeo digital, o fluxo é integrado nos dois sentidos, e o objeto digital pode atuar como instância de controle do físico. Ristvej et al.\ \cite{ristvej2026} propõem sete níveis de maturidade, de 0 a 6, apresentados como fases sucessivas. A ISO/IEC 30141 organiza os sistemas IoT em seis domínios funcionais \cite{iso30141}, usados na Seção~\ref{sec:arquitetura} para situar os componentes. O MQTT \cite{mqtt5} é um protocolo de publicação e assinatura em que os clientes trocam mensagens por tópicos, por meio de um \textit{broker}.
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}\setlength{\parindent}{\colparindent}
+\subsection{Trabalhos relacionados}
+A Tabela~\ref{tab:relacionados} compara os cinco trabalhos analisados pelos critérios das duas dimensões. Jovičić, Falkowski e Baier foram lidos no texto completo; Tsiouris e Saibene, só pelo resumo. Na tabela, ``não'' indica ausência verificada na fonte, e ``n.d.'', item não descrito na fonte consultada.
+
+Na FES sem fio, os nós de eletroestimulação são comandados por rádio IEEE 802.15.4 a partir de um computador, em malha fechada \cite{jovicic2012}, ou ajustados pela eletromiografia \cite{saibene2025}. Nos gêmeos digitais, Baier et al.\ \cite{baier2024} chamam de gêmeo um modelo computacional do antebraço, validado com um estimulador comercial, mas sem fluxo de dados em operação, e Falkowski et al.\ \cite{falkowski2023} propõem controlar um exoesqueleto pelo gêmeo, sem implementação. Na telessaúde, o Orion integra dispositivos domiciliares à nuvem \cite{tsiouris2020}, sem estimulador descrito.
+
+A atuação automática sobre a eletroestimulação já aparece isolada, mas nenhum trabalho analisado reúne estimulador físico, plataforma IoT e gêmeo com fluxo bidirecional, nem mede o efeito da plataforma sobre as latências. Como a análise se limita a esses cinco trabalhos, a lacuna não se estende a toda a literatura.
+
+% =============================================================================
+\end{minipage}
+\par\vspace{12pt}
+{\centering
+\captionof{table}{Comparação com os trabalhos relacionados}
+\label{tab:relacionados}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.45cm}|>{\raggedright\arraybackslash}p{1.65cm}|>{\raggedright\arraybackslash}p{1.45cm}|>{\raggedright\arraybackslash}p{1.75cm}|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{1.65cm}|>{\raggedright\arraybackslash}p{1.45cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
+\hline
+\textbf{Trabalho} & \textbf{Estimulador físico} & \textbf{Plataforma IoT} & \textbf{Gêmeo com fluxo bidirecional} & \textbf{Verificação de comandos} & \textbf{Atuação automática} & \textbf{Latência medida} & \textbf{Avaliação} \\ \hline
+Jovičić et al., 2012 \cite{jovicic2012} & sim (IEEE 802.15.4) & não & não & só recepção da mensagem & sim, malha fechada & não & prova de conceito, 1 paciente hemiplégico \\ \hline
+Tsiouris et al., 2020 \cite{tsiouris2020} & n.d. & FIWARE Orion & n.d. & n.d. & n.d. & n.d. & n.d. \\ \hline
+Falkowski et al., 2023 \cite{falkowski2023} & não (exoesqueleto) & conceito & conceito & não & não & não & questionário, 138 fisioterapeutas \\ \hline
+Baier et al., 2024 \cite{baier2024} & só na validação & não & não (modelo computacional) & não & não & não & curvas de força, 1 voluntária saudável \\ \hline
+Saibene et al., 2025 \cite{saibene2025} & sim & n.d. & n.d. & n.d. & sim, por EMG & n.d. & piloto, 3 sujeitos \\ \hline
+\textbf{Este trabalho} & sim (BLE) & FIWARE & sim & pelo estado da placa & interrupção por bateria & sim, contra BLE direto & bancada, carga resistiva \\ \hline
+\end{tabular}
+\par}
+\vspace{6pt}
+}]
+\clearpage % Arquitetura começa em nova página, depois da Tabela 1
+\section{Arquitetura}
+\label{sec:arquitetura}
+A Tabela~\ref{tab:requisitos} lista os requisitos. Os prazos do RF4 são valores de projeto da bancada. Eles definem quanto tempo o gêmeo espera antes de registrar um comando como confirmado ou sem confirmação, e não derivam de norma nem de requisito clínico. Nos ensaios, a eletroestimulação é aplicada a uma carga resistiva de 1~k$\Omega$.
+
+\begin{table}[!htb]
+\caption{Requisitos funcionais (RF) e não funcionais (RNF)}
+\label{tab:requisitos}
+\footnotesize
+\begin{tabular}{|l|p{0.76\columnwidth}|}
+\hline
+\textbf{Id} & \textbf{Requisito} \\ \hline
+RF1 & Exibir estado, falha, bateria, canal ativo e f, w, i aceitos, com consultas espaçadas de 1~s \\ \hline
+RF2 & Forma de onda do perfil exibida antes de aplicar \\ \hline
+RF3 & Configurar e parar o canal pela plataforma, um comando pendente por vez \\ \hline
+RF4 & Confirmar cada comando pelo estado informado pela placa. Prazos: resposta da ponte em até 12~s; depois dela, telemetria com f, w e i solicitados em até 4~s (configuração) ou canal inativo em até 12~s (parada); RUNNING com canal ativo em até 5~s após a aceitação \\ \hline
+RF5 & Interromper automaticamente a eletroestimulação quando a bateria informada fica igual ou abaixo do limiar (15\,\%) \\ \hline
+RNF1 & f $\leq$ 50~Hz, w $\leq$ 500~µs, i $\leq$ 46,1~mA, duração finita; parada de emergência local, independente da rede \\ \hline
+RNF2 & Implantação da plataforma com um único comando e imagens em versões fixas \\ \hline
+RNF3 & Ausência do dado de bateria não é tratada como zero \\ \hline
+RNF4 & Habilitação do controle automático e limiar preservados em reinícios do serviço do gêmeo \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/arquitetura.pdf}
+\caption{Arquitetura implementada}
+\label{fig:arquitetura}
+\end{figure}
+
+A Figura~\ref{fig:arquitetura} mostra os componentes. No Windows, os contêineres do Docker Desktop não acessam o adaptador Bluetooth; por isso a ponte roda fora do Compose e publica a telemetria no Mosquitto. O IoT Agent converte as mensagens MQTT em atualizações NGSI-v2, a API de contexto do Orion, e publica os comandos no tópico assinado pela ponte. O Orion persiste o contexto no MongoDB (linha tracejada na figura) e notifica o gêmeo e o Cygnus, que grava o histórico no MySQL. A interface web do gêmeo e o Grafana são abertos no navegador do PC. Os comandos são enviados por meio do gêmeo digital, que verifica se o estado reportado pelo dispositivo corresponde ao resultado esperado de cada comando. Essa verificação é necessária porque a resposta de sucesso do Orion Context Broker (HTTP 204) confirma o processamento da requisição HTTP, mas não garante a execução do comando pelo dispositivo físico, cujo \textit{firmware} também não retorna um identificador que permita associar diretamente a resposta ao comando enviado.
+
+A Figura~\ref{fig:dominios} situa os componentes nos domínios funcionais da ISO/IEC 30141, e a Tabela~\ref{tab:decisoes} sintetiza as decisões arquiteturais adotadas no projeto.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.85\columnwidth]{figuras/dominios.pdf}
+\caption{Componentes nos domínios funcionais da ISO/IEC 30141}
+\label{fig:dominios}
+\end{figure}
+
+\begin{table}[!htb]
+\caption{Decisões de arquitetura}
+\label{tab:decisoes}
+\footnotesize\raggedright
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\columnwidth}|>{\raggedright\arraybackslash}p{0.19\columnwidth}|>{\raggedright\arraybackslash}p{0.42\columnwidth}|}
+\hline
+\textbf{Escolha} & \textbf{Alternativa} & \textbf{Benefício e custo} \\ \hline
+BLE da placa e ponte no PC & gateway ESP32 & dispensa alteração de hardware; o PC passa a ser ponto único de falha \\ \hline
+MQTT e IoT Agent & HTTP direto ao Orion & ponte e Orion desacoplados pelo \textit{broker}; dois componentes a mais no caminho \\ \hline
+Confirmação pelo estado da placa & aceitar o HTTP 204 & verifica a aceitação pelo firmware; um comando pendente por vez e até 1~s de espera \\ \hline
+A regra só interrompe a eletroestimulação & regras que também alteram o perfil & a regra só leva a placa a parar; o perfil não é ajustado automaticamente \\ \hline
+Emergência local & parada pela rede & independe da comunicação; a interrupção remota é camada adicional \\ \hline
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Implementação}
+\label{sec:implementacao}
+O ativo físico é o STIMGRASP. Ele tem oito canais de pulsos bifásicos simétricos de corrente constante, multiplexados no tempo sobre uma única fonte de corrente de Howland, bateria de íons de lítio e comunicação por USB ou Bluetooth, à escolha \cite{barelli2023}. O firmware foi reescrito neste trabalho e recebe mensagens JSON para configurar o canal (f, w, i, rampa r e duração t), consultar o estado e os limites e parar a eletroestimulação.
+
+A Tabela~\ref{tab:confirmacao} distingue o que é solicitado, informado pela placa, calculado ou medido. A placa informa o estado operacional, o código de falha, a bateria e os parâmetros aceitos. A corrente informada é o valor configurado. O firmware a converte no código do conversor digital-analógico (DAC) por um modelo linear, em malha aberta, sem medir a corrente na saída. Assim, a confirmação pelo firmware não equivale à medição da saída elétrica. Na montagem de bancada (Figura~\ref{fig:bancada}), o STIMGRASP é alimentado por fonte de bancada, com o canal 1 na carga de 1~k$\Omega$ e o osciloscópio na saída. A forma de onda na carga foi conferida no osciloscópio de forma pontual, durante o desenvolvimento, e essa verificação não faz parte dos ensaios da Seção~\ref{sec:avaliacao}.
+
+\begin{table}[!htb]
+\caption{Grandezas e forma de observação}
+\label{tab:confirmacao}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.36\columnwidth}|>{\raggedright\arraybackslash}p{0.52\columnwidth}|}
+\hline
+\textbf{Grandeza} & \textbf{Observação} \\ \hline
+Parâmetros solicitados & registrados pelo gêmeo (\texttt{StimulationProfile}) \\ \hline
+Parâmetros aceitos & informados pelo firmware a cada 1~s \\ \hline
+Estado operacional & informado pelo firmware (IDLE a FAULT, máscara de canais) \\ \hline
+Forma de onda reconstruída & calculada dos parâmetros pela página \\ \hline
+Forma de onda na carga & osciloscópio, verificação pontual \\ \hline
+Corrente entregue & não medida \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.5\columnwidth]{figuras/bancada-stimgrasp.jpg}
+\caption{Montagem de bancada}
+\label{fig:bancada}
+\end{figure}
+
+A ponte, em Python com a biblioteca bleak, troca mensagens com o módulo BLE da placa (característica GATT FFE1, compatível com o HM-10), mantém uma requisição pendente por vez, recusa comandos fora dos limites do RNF1 e consulta o estado após cada comando e a cada 1~s. O gêmeo é um serviço Python no Compose. A Tabela~\ref{tab:versoes} lista as versões.
+
+\begin{table}[!htb]
+\caption{Componentes e versões}
+\label{tab:versoes}
+\footnotesize
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Componente} & \textbf{Versão} \\ \hline
+Orion Context Broker & 4.1.0 \\ \hline
+IoT Agent JSON & 3.7.0 \\ \hline
+Eclipse Mosquitto & 2.0.18 \\ \hline
+Cygnus NGSI & 3.11.0 \\ \hline
+MySQL / MongoDB & 8.0 / 6.0 \\ \hline
+Grafana & 10.4.0 \\ \hline
+Gêmeo (Python) & 3.12 \\ \hline
+Ponte (Python, bleak, paho-mqtt) & 3.11, 0.22.3, 2.1.0 \\ \hline
+Firmware STIMGRASP & 2.1.0 (commit e012a16) \\ \hline
+\end{tabular}
+\end{table}
+
+O modelo de dados NGSI-v2, no \textit{tenant} \texttt{pel220\_fes}, tem quatro tipos de entidade, definidos neste trabalho e ligados ao \texttt{Stimulator} por \texttt{refStimulator} (Tabela~\ref{tab:modelo}). O carimbo \texttt{receivedAt} marca a recepção na ponte, e \texttt{electricalMeasurement=not\_measured} registra que a corrente não é medida. O Cygnus grava em MySQL cada alteração dos atributos assinados. O painel do Grafana mostra a aceitação dos perfis, os parâmetros aceitos, o estado da placa e do enlace e as interrupções automáticas. A Figura~\ref{fig:grafana} mostra as 10 interrupções automáticas do ensaio de 14/12/2026, lidas do MySQL, com regra, motivo, resultado e latência de confirmação da parada. Os eventos trazem \texttt{A5}, nome anterior da regra hoje chamada A1.
+
+\begin{table}[!htb]
+\caption{Modelo de dados NGSI-v2}
+\label{tab:modelo}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.27\columnwidth}|>{\raggedright\arraybackslash}p{0.6\columnwidth}|}
+\hline
+\textbf{Tipo (criação)} & \textbf{Atributos principais (unidade)} \\ \hline
+Stimulator (provisionado; atualizado pela ponte) & reportedState, faultCode, batteryFraction, channelActive, reportedFrequency (Hz), reportedPulseWidth (µs), reportedCurrent (mA, configurada), receivedAt (s), linkState; atributos de comando \\ \hline
+StimulationProfile (gêmeo) & requestedFrequency (Hz), requestedPulseWidth (µs), requestedCurrent (mA), rampTime e requestedDuration (ms); period (ms), chargePerPhase (µC), dutyCycle, admissible; refStimulator \\ \hline
+StimulationEvent (gêmeo) & eventType, bridgeResult, outcome, latency (ms), trigger, rule; refStimulator, refStimulationProfile \\ \hline
+DigitalTwin (gêmeo) & automaticControl, batteryThreshold, lastRule, lastReason, lastActionAt; refStimulator \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figuras/painel-automatico.png}
+\caption{Painel do Grafana no ensaio automático}
+\label{fig:grafana}
+\end{figure*}
+
+% =============================================================================
+\section{Gêmeo digital}
+\label{sec:gemeo}
+A entidade virtual tem três partes. A primeira é o estado-sombra da placa, atualizado por notificação do Orion. A segunda é o modelo do pulso bifásico, com período $T = 1/f$, carga por fase $Q = i\,w$, ciclo útil $2w/T$ e admissibilidade $2w + 6\,950~\mu\mathrm{s} \leq T$, condição do firmware para aceitar o perfil com um canal ativo. A terceira é o perfil confirmado vigente. A página mostra o estado informado pela placa e os parâmetros aceitos e desenha o par bifásico, o trem de pulsos e o envelope antes da aplicação (Figura~\ref{fig:pagina}). O par bifásico é reconstruído dos parâmetros, e não medido. Cada aplicação é confirmada quando uma telemetria posterior ao envio informa os valores de f, w e i solicitados.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figuras/pagina-gemeo-recorte.png}
+\caption{Página do gêmeo}
+\label{fig:pagina}
+\end{figure}
+
+O controle automático do gêmeo tem uma regra, a A1, avaliada a cada 0,5~s e a cada notificação de telemetria recebida do Orion (Tabela~\ref{tab:regras}). Ela solicita a parada da eletroestimulação quando a placa está em RUNNING, com o canal ativo, e a bateria informada fica igual ou abaixo do limiar, valor de projeto configurável de 15\,\% por padrão. Se a telemetria não traz o dado de bateria, a regra não gera alerta, para que a ausência do dado não seja tratada como bateria vazia (RNF3). O gêmeo só envia o comando de parada se não houver comando pendente e se a ação automática anterior tiver ocorrido há pelo menos 5~s. A regra não age em FAULT, porque, segundo o código do firmware, nesse estado a saída já está inibida e o comando de parada é ignorado. A habilitação do controle automático e o limiar são persistidos na entidade \texttt{DigitalTwin} e relidos na inicialização do serviço.
+
+\begin{table}[!htb]
+\caption{Regra do controle automático}
+\label{tab:regras}
+\footnotesize
+\begin{tabular}{|l|>{\raggedright\arraybackslash}p{0.43\columnwidth}|l|>{\raggedright\arraybackslash}p{0.2\columnwidth}|}
+\hline
+\textbf{} & \textbf{Condição} & \textbf{Ação} & \textbf{Evidência} \\ \hline
+A1 & RUNNING com canal ativo e bateria $\leq$ limiar (0,15) & parar & 6 testes unitários; bancada, 10 ciclos \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Fluxo de dados.} No modo manual, a decisão é do operador, e a plataforma só automatiza a transmissão do comando à placa. Adota-se um critério conservador, em que o sentido digital$\rightarrow$físico só é considerado automático quando o próprio sistema decide a ação. Assim, pela classificação de Kritzinger et al.\ \cite{kritzinger2018}, o sistema é um gêmeo digital com o controle automático habilitado e uma sombra digital com ele desabilitado. Automatizar o fluxo de dados, porém, não equivale a decidir com autonomia, aspecto tratado a seguir pela maturidade.
+
+\textbf{Definição.} Pela ISO/IEC 30173 \cite{iso30173}, há representação da entidade-alvo (o canal 1) e conexões nos dois sentidos. A convergência é verificada pela confirmação de cada perfil, de forma lógica, sem medida da saída. As decisões apoiadas, aplicar ou interromper um perfil, têm prazos de segundos (RF4), compatíveis com consultas espaçadas de 1~s.
+
+\textbf{Maturidade.} Pelos níveis de Ristvej et al.\ \cite{ristvej2026}, tomados como fases sucessivas, o sistema atinge o nível 2 (descritivo), pois captura, armazena e visualiza os dados. Atinge o nível 3 (diagnóstico) só em parte, porque detecta a condição da bateria por limiar, sem identificar causas nem observar a saída elétrica. O nível 4 (preditivo) não é demonstrado, porque a forma de onda é calculada dos parâmetros, e não prevista e validada.
+
+% =============================================================================
+\section{Avaliação experimental}
+\label{sec:avaliacao}
+\textbf{Perguntas.} (Q1) Pelo FIWARE, com a parada enviada pelo script de ensaio (manual) ou pela regra A1 (automática), a plataforma configura e interrompe a eletroestimulação, com confirmação pelo estado informado pela placa, dentro dos prazos do RF4? (Q2) Qual é a latência adicional do caminho via FIWARE em relação ao BLE direto? (Q3) Qual é a latência total da interrupção automática da eletroestimulação? A Q1 avalia a dimensão funcional; a Q2 e a Q3, a temporal.
+
+\textbf{Configuração.} A placa STIMGRASP foi alimentada por fonte de bancada, com o canal 1 na carga de 1~k$\Omega$, sem participação de pessoas. O firmware calcula a bateria informada pela tensão de alimentação medida, linear entre 3,0~V (0\,\%) e 4,2~V (100\,\%); nos ensaios, essa leitura reflete a tensão da fonte. Usou-se o perfil de 20~Hz, 200~µs por fase, 5~mA, sem rampa e com 5~s de duração. Nos ciclos manuais, o script de ensaio enviou o comando de parada 1~s após o início da eletroestimulação observado na telemetria. Os ensaios foram realizados num PC com Windows 11 e Docker Desktop, com as versões da Tabela~\ref{tab:versoes}, numa sessão única em 14/12/2026.
+
+\textbf{Métricas.} A aceitação da configuração vai do envio do comando de configuração até a telemetria com os valores de f, w e i solicitados. O início da eletroestimulação vai do mesmo envio até o estado RUNNING com o canal ativo. A confirmação da parada da eletroestimulação vai do envio do comando de parada até a telemetria com o canal inativo; é uma confirmação lógica, pois o instante da interrupção elétrica não foi medido. A detecção da condição vai da mudança do limiar da regra até o envio do comando de parada pelo gêmeo. A interrupção automática total da eletroestimulação soma a detecção e a confirmação da parada do mesmo ciclo. Para cada métrica, relatam-se n, mediana, percentil 95 (p95, posto mais próximo) e faixa.
+
+\textbf{Linha de base.} Um script enviou os mesmos comandos direto por BLE, pelo mesmo PC, sem MQTT, IoT Agent nem Orion (n = 30). Pelo FIWARE, foram 30 ciclos com parada manual e 10 com parada automática. Nestes, durante a eletroestimulação, o script elevou o limiar de bateria para 1,0, o que torna verdadeira a condição da regra sem descarga real. Nos dois caminhos, o estado é consultado logo após cada comando e depois a cada 1~s, com os mesmos critérios de aceitação e de parada. O início da eletroestimulação não é comparável entre os caminhos, porque as consultas periódicas não têm o mesmo alinhamento com o comando.
+
+\begin{table}[!htb]
+\caption{Tempos medidos em bancada (ms)}
+\label{tab:resultados}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{1.45cm}|>{\raggedright\arraybackslash}p{2.25cm}|c|r|r|r|}
+\hline
+\textbf{Caminho} & \textbf{Métrica} & \textbf{n} & \textbf{Med.} & \textbf{p95} & \textbf{Faixa} \\ \hline
+BLE direto & Aceitação & 29 & 375 & 391 & 344--421 \\ \hline
+BLE direto & Início & 29 & 1\,547 & 1\,594 & 1\,531--1\,609 \\ \hline
+BLE direto & Confirmação da parada & 29 & 344 & 375 & 250--375 \\ \hline
+FIWARE manual & Aceitação & 30 & 408 & 451 & 391--456 \\ \hline
+FIWARE manual & Início & 30 & 901 & 1\,017 & 834--2\,158 \\ \hline
+FIWARE manual & Confirmação da parada & 30 & 420 & 547 & 266--558 \\ \hline
+FIWARE automático & Aceitação & 10 & 426 & 446 & 411--446 \\ \hline
+FIWARE automático & Início & 10 & 1\,062 & 2\,160 & 1\,028--2\,160 \\ \hline
+FIWARE automático & Confirmação da parada & 10 & 378 & 395 & 372--395 \\ \hline
+FIWARE automático & Detecção da regra & 10 & 424 & 496 & 261--496 \\ \hline
+FIWARE automático & Parada automática total & 10 & 806 & 871 & 637--871 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Taxa de sucesso e diferença das medianas}
+\label{tab:sucesso}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Caminho} & \textbf{Tentativas} & \textbf{Confirmadas} & \textbf{Taxa} \\ \hline
+BLE direto & 30 & 29 & 96,7\,\% \\ \hline
+FIWARE manual & 30 & 30 & 100\,\% \\ \hline
+FIWARE automático & 10 & 10 & 100\,\% \\ \hline\hline
+\textbf{Métrica} & \textbf{BLE} & \textbf{FIWARE} & \textbf{Diferença} \\ \hline
+Aceitação & 375 & 408 & +33~ms (+8,8\,\%) \\ \hline
+Parada (confirmação) & 344 & 420 & +76~ms (+22,1\,\%) \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figuras/latencias.png}
+\caption{Tempos de cada ciclo confirmado}
+\label{fig:latencias}
+\end{figure}
+
+\textbf{Resultados.} As 40 tentativas de configuração e parada pelo FIWARE foram todas confirmadas pelo estado informado pela placa. No BLE direto, 29 de 30 foram confirmadas. Num ciclo, a placa recusou a configuração, sem registro do motivo. As latências consideram apenas os ciclos confirmados (Tabelas~\ref{tab:resultados} e~\ref{tab:sucesso}, Figura~\ref{fig:latencias}). Na Tabela~\ref{tab:sucesso}, a diferença é FIWARE manual menos BLE direto. Na Figura~\ref{fig:latencias}, a barra preta marca a mediana. A interrupção automática total, calculada por ciclo, está na Tabela~\ref{tab:resultados}. Com 30 e 10 tentativas, as taxas descrevem esta sessão e não sustentam conclusão sobre confiabilidade comparada.
+
+(Q1) O maior tempo observado foi 2\,160~ms, um início da eletroestimulação no ensaio com parada automática. Esse tempo atende com folga ao prazo de 5~s do RF4, porque é medido desde o envio, e o prazo só conta a partir da aceitação. Os tempos de aceitação da configuração e de confirmação da parada ficaram abaixo de 0,6~s, menos que o menor prazo do RF4 (4~s).
+
+(Q2) O caminho via FIWARE acrescentou 33~ms (8,8\,\%) à mediana do tempo de aceitação da configuração e 76~ms (22,1\,\%) à do tempo de confirmação da parada. A dispersão do tempo de confirmação da parada também foi maior, com p95 de 547~ms contra 375~ms.
+
+(Q3) O tempo total da interrupção automática da eletroestimulação teve mediana de 806~ms, p95 de 871~ms e faixa de 637 a 871~ms (n = 10). A detecção (mediana de 424~ms) inclui a requisição que altera o limiar e a espera até a avaliação seguinte, a cada 0,5~s. Numa queda real de bateria, a condição só seria observada na telemetria seguinte, até 1~s depois.
+
+\textbf{Ameaças à validade.} Os resultados se referem a uma placa, um PC e uma sessão. O tempo total da interrupção automática combina o relógio do PC e o do contêiner, cuja diferença na sessão foi estimada entre $-31$ e $+15$~ms. A placa foi alimentada por fonte de bancada, e a regra foi ensaiada por alteração do limiar, sem descarga de bateria; o limiar padrão de 15\,\% não foi exercido. O ensaio usou a versão anterior da regra, com o critério $<$, equivalente a $\leq$ com limiar 1,0. O Orion e o Mosquitto aceitam comandos sem autenticação. A validação não envolveu pacientes e não é evidência de segurança ou eficácia clínica.
+
+% =============================================================================
+\section{Conclusão}
+O estimulador físico foi integrado a um gêmeo digital, implementado sobre a plataforma IoT FIWARE, que verifica se o estado reportado pelo dispositivo corresponde ao resultado esperado dos comandos enviados e interrompe automaticamente a eletroestimulação quando o nível de carga da bateria atinge ou fica abaixo do limiar configurado. As 40 tentativas de configuração e parada pelo FIWARE foram todas confirmadas, com tempos abaixo dos requisitos temporais de bancada do RF4, de 4 a 12~s conforme a etapa. Em relação ao BLE direto, o caminho via FIWARE acrescentou 33~ms (8,8\,\%) à mediana do tempo de aceitação da configuração e 76~ms (22,1\,\%) à do tempo de confirmação da parada. A interrupção automática da eletroestimulação, medida ciclo a ciclo, teve mediana de 806~ms. Assim, nas condições ensaiadas, com uma placa, carga resistiva e limiar alterado pelo script de ensaio, a integração mostrou-se viável nas duas dimensões: na funcional, todos os comandos foram confirmados pelo estado da placa e a interrupção automática atuou; na temporal, o FIWARE acrescentou dezenas de milissegundos, e os tempos ficaram abaixo dos prazos de bancada. Esses prazos não são requisitos clínicos, e os resultados não constituem garantia de segurança.
+
+Os componentes foram integrados e o sistema foi ensaiado em laboratório, com a placa física numa carga resistiva. Por isso, declara-se o nível de prontidão tecnológica (TRL, do inglês \textit{technology readiness level}) 4. O nível 5 exigiria ensaio em ambiente relevante, o que não foi feito.
+
+As principais limitações do trabalho são:
+\begin{itemize}
+  \item A confirmação é lógica, feita pelo estado informado pela placa, pois a corrente entregue não é medida.
+  \item A placa foi alimentada por fonte de bancada, e a regra foi ensaiada por alteração do limiar, sem descarga de bateria.
+  \item Não há controle de acesso.
+  \item O ensaio usou uma única placa, uma sessão e uma carga resistiva.
+\end{itemize}
+
+Como trabalhos futuros, em resposta a essas limitações, propõe-se:
+\begin{itemize}
+  \item Medir a corrente na placa, para confirmar a saída e não só a configuração.
+  \item Ensaiar a regra com a placa na bateria, em descarga real.
+  \item Adotar autenticação e TLS no MQTT e no Orion.
+  \item Repetir os ensaios com mais placas e sessões.
+\end{itemize}
+
+% =============================================================================
+\section{Referências}
+\label{sec:referencias}
+\printbibliography[heading=none]
+
+\section*{Apêndice: reprodutibilidade}
+\begin{itemize}
+  \item Repositório \url{https://github.com/import-tiago/PEL220}, \textit{tag} \texttt{entrega-final}, com as fontes e o PDF do artigo em \texttt{artigo/} e os slides e o vídeo em \texttt{apresentacao/}.
+  \item A plataforma é iniciada com \texttt{docker compose up -d --build} na raiz, a ponte com \texttt{ponte/ponte.py --ble} e os testes da regra e da ponte com \texttt{python -m unittest}.
+  \item A linha de base é gerada por \texttt{ponte/medir\_direto.py}, e o caminho FIWARE por \texttt{ferramentas/ensaio\_gemeo.py}, nos modos \texttt{manual} e \texttt{automatico}.
+  \item As Tabelas~\ref{tab:resultados} e~\ref{tab:sucesso} e a Figura~\ref{fig:latencias} são geradas por \texttt{ferramentas/resumir.py}, a partir dos CSV brutos em \texttt{painel/execucao-gemeo/ensaio-20261214}.
+\end{itemize}
+
+\end{document}
